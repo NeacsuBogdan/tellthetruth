@@ -13,6 +13,7 @@ const envSchema = z.object({
   VERIFICATION_PERMIT_TTL_SECONDS: z.coerce.number().int().min(60).max(3600).default(600),
   VERIFICATION_MAX_DISTANCE_METERS: z.coerce.number().min(20).max(2000).default(150),
   VERIFICATION_PIN_FALLBACK_MAX_DISTANCE_METERS: z.coerce.number().min(50).max(5000).default(1000),
+  MODERATION_AUTO_HIDE_REPORTS_THRESHOLD: z.coerce.number().int().min(2).max(50).default(3),
   UPLOADS_DIR: z.string().default('apps/api/uploads'),
 });
 

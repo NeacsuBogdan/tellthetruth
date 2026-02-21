@@ -34,6 +34,18 @@ enum ReviewStatus {
   HIDDEN
 }
 
+enum ReportTargetType {
+  LOCATION
+  REVIEW
+}
+
+enum ModerationActionType {
+  AUTO_HIDE
+  ADMIN_HIDE
+  ADMIN_UNHIDE
+  ADMIN_DELETE
+}
+
 model User {
   id            String         @id @default(cuid())
   email         String         @unique
@@ -44,6 +56,8 @@ model User {
   refreshTokens RefreshToken[]
   reviewPermits ReviewPermit[]
   reviews       Review[]
+  reports       Report[]
+  moderationActions ModerationAuditLog[] @relation("ModerationActor")
 
   @@map("users")
 }
@@ -150,4 +164,32 @@ model Review {
 
   @@index([locationId, createdAt], map: "reviews_location_id_created_at_idx")
   @@map("reviews")
+}
+
+model Report {
+  id             String           @id @default(cuid())
+  reporterUserId String           @map("reporter_user_id")
+  targetType     ReportTargetType @map("target_type")
+  targetId       String           @map("target_id")
+  reason         String
+  createdAt      DateTime         @default(now()) @map("created_at")
+  reporterUser   User             @relation(fields: [reporterUserId], references: [id], onDelete: Cascade)
+
+  @@index([targetType, targetId, createdAt], map: "reports_target_type_target_id_created_at_idx")
+  @@unique([reporterUserId, targetType, targetId], map: "reports_reporter_target_unique_idx")
+  @@map("reports")
+}
+
+model ModerationAuditLog {
+  id          String             @id @default(cuid())
+  targetType  ReportTargetType   @map("target_type")
+  targetId    String             @map("target_id")
+  actionType  ModerationActionType @map("action_type")
+  reason      String?
+  actorUserId String?            @map("actor_user_id")
+  createdAt   DateTime           @default(now()) @map("created_at")
+  actorUser   User?              @relation("ModerationActor", fields: [actorUserId], references: [id], onDelete: SetNull)
+
+  @@index([targetType, targetId, createdAt], map: "moderation_audit_target_type_target_id_created_at_idx")
+  @@map("moderation_audit_logs")
 }
