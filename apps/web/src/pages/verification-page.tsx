@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { toast } from 'sonner';
 import { ApiError } from '@/api/client';
+import { fireAndForgetEvent } from '@/api/events-service';
 import { createVerificationChallenge, issueVerificationPermit } from '@/api/verification-service';
 import { EmptyState } from '@/components/common/empty-state';
 import { ErrorState } from '@/components/common/error-state';
@@ -67,6 +68,17 @@ export function VerificationPage() {
         expiresAt: permit.expiresAt,
         distanceMeters: permit.distanceMeters,
         issuedAt: new Date().toISOString(),
+      });
+
+      fireAndForgetEvent({
+        accessToken,
+        eventType: 'VERIFY_SUCCESS',
+        locationPublicId: permit.locationPublicId,
+        dedupeKey: `verify:${permit.permitId}`,
+        metadata: {
+          method: permit.method,
+          source: 'web',
+        },
       });
 
       toast.success(`Verification successful (${permit.method})`);

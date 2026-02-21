@@ -1,12 +1,17 @@
 import { useQuery } from '@tanstack/react-query';
+import { Link } from 'react-router-dom';
+import { fireAndForgetEvent } from '@/api/events-service';
 import { listRecommendations } from '@/api/location-service';
 import { EmptyState } from '@/components/common/empty-state';
 import { ErrorState } from '@/components/common/error-state';
 import { LocationListSkeleton } from '@/components/common/location-list-skeleton';
 import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { useAuthStore } from '@/store/auth-store';
 
 export function RecommendationsPage() {
+  const accessToken = useAuthStore((state) => state.accessToken);
   const recommendationsQuery = useQuery({
     queryKey: ['recommendations'],
     queryFn: listRecommendations,
@@ -54,6 +59,24 @@ export function RecommendationsPage() {
                 <p className="text-sm text-muted-foreground">
                   Rating {item.averageRating.toFixed(1)} from {item.reviewCount} verified reviews
                 </p>
+                <Button variant="outline" asChild>
+                  <Link
+                    to={`/locations/${item.publicId}`}
+                    onClick={() =>
+                      fireAndForgetEvent({
+                        accessToken,
+                        eventType: 'CLICK_LOCATION',
+                        locationPublicId: item.publicId,
+                        metadata: {
+                          source: 'recommendations_page',
+                          action: 'open_details',
+                        },
+                      })
+                    }
+                  >
+                    Open details
+                  </Link>
+                </Button>
               </CardContent>
             </Card>
           ))}

@@ -6,6 +6,7 @@ import { useForm } from 'react-hook-form';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { toast } from 'sonner';
 import { z } from 'zod';
+import { getOwnerAnalytics, getOwnerLocationAnalytics } from '@/api/owner-analytics-service';
 import { ApiError } from '@/api/client';
 import {
   claimLocation,
@@ -33,7 +34,7 @@ import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useDebouncedValue } from '@/hooks/use-debounced-value';
 import { useAuthStore } from '@/store/auth-store';
-import type { MediaKind } from '@/api/contracts';
+import type { MediaKind, OwnerAnalyticsTrendPoint } from '@/api/contracts';
 
 const PAGE_SIZE = 6;
 
@@ -69,17 +70,101 @@ const formatApiError = (error: unknown, fallback: string): string => {
 };
 
 export function OwnerDashboardPage() {
+  const accessToken = useAuthStore((state) => state.accessToken);
+
+  const analyticsQuery = useQuery({
+    queryKey: ['owner-analytics', accessToken],
+    enabled: Boolean(accessToken),
+    queryFn: () => getOwnerAnalytics(accessToken!),
+  });
+
+  if (!accessToken) {
+    return (
+      <EmptyState
+        title="You need to login"
+        description="Owner analytics require an authenticated owner/admin account."
+        actionLabel="Go to login"
+        actionHref="/auth/login"
+      />
+    );
+  }
+
+  if (analyticsQuery.isLoading) {
+    return (
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        {Array.from({ length: 8 }).map((_, index) => (
+          <Skeleton key={index} className="h-28 w-full" />
+        ))}
+      </div>
+    );
+  }
+
+  if (analyticsQuery.isError) {
+    return (
+      <ErrorState
+        description={formatApiError(analyticsQuery.error, 'Unable to load owner analytics.')}
+        onRetry={() => void analyticsQuery.refetch()}
+      />
+    );
+  }
+
+  if (!analyticsQuery.data) {
+    return (
+      <EmptyState
+        title="No analytics available"
+        description="Analytics data is not available right now."
+      />
+    );
+  }
+
   return (
-    <div className="space-y-4">
+    <div className="space-y-6">
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <MetricTile label="Views" value={analyticsQuery.data.totals.views} />
+        <MetricTile label="Favorite Adds" value={analyticsQuery.data.totals.favoritesAdds} />
+        <MetricTile label="Verified Reviews" value={analyticsQuery.data.totals.verifiedReviews} />
+        <MetricTile
+          label="Verify -> Review"
+          value={`${analyticsQuery.data.funnel.conversionRate.toFixed(1)}%`}
+          subtitle={`${analyticsQuery.data.funnel.reviewSubmit}/${analyticsQuery.data.funnel.verifySuccess || 0} conversions`}
+        />
+      </div>
+
+      <div className="grid gap-4 lg:grid-cols-2">
+        <TrendCard title="Last 7 Days Trend" points={analyticsQuery.data.trends.last7Days} />
+        <TrendCard title="Last 30 Days Trend" points={analyticsQuery.data.trends.last30Days} />
+      </div>
+
       <Card>
         <CardHeader>
-          <CardTitle>Analytics preview</CardTitle>
-          <CardDescription>Owner analytics cards and trends are delivered in Stage 8.</CardDescription>
+          <CardTitle>Top locations</CardTitle>
+          <CardDescription>Ranked by views and verified reviews.</CardDescription>
         </CardHeader>
-        <CardContent className="grid gap-3 sm:grid-cols-3">
-          <div className="rounded-md border border-border bg-muted/20 p-4 text-sm">Views: --</div>
-          <div className="rounded-md border border-border bg-muted/20 p-4 text-sm">Favorites: --</div>
-          <div className="rounded-md border border-border bg-muted/20 p-4 text-sm">Verified reviews: --</div>
+        <CardContent>
+          {analyticsQuery.data.topLocations.length === 0 ? (
+            <EmptyState
+              title="No activity yet"
+              description="Interact with your locations to populate top location rankings."
+            />
+          ) : (
+            <div className="space-y-2">
+              {analyticsQuery.data.topLocations.map((location) => (
+                <div
+                  key={location.locationId}
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-border bg-muted/20 px-3 py-2 text-sm"
+                >
+                  <div>
+                    <p className="font-medium">{location.name}</p>
+                    <p className="text-muted-foreground">{location.publicId}</p>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <Badge variant="outline">Views: {location.views}</Badge>
+                    <Badge>Reviews: {location.verifiedReviews}</Badge>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
         </CardContent>
       </Card>
     </div>
@@ -385,6 +470,12 @@ export function OwnerLocationDetailsPage() {
     queryFn: () => getOwnerVerificationSettings(accessToken!, locationId),
   });
 
+  const locationAnalyticsQuery = useQuery({
+    queryKey: ['owner-location-analytics', locationId, accessToken],
+    enabled: Boolean(accessToken && locationId),
+    queryFn: () => getOwnerLocationAnalytics(accessToken!, locationId),
+  });
+
   useEffect(() => {
     if (locationQuery.data) {
       form.reset({
@@ -538,6 +629,45 @@ export function OwnerLocationDetailsPage() {
         </div>
         <Badge variant="outline">{locationQuery.data.status}</Badge>
       </div>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Location analytics</CardTitle>
+          <CardDescription>Track views, favorites, and verified review conversion for this location.</CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          {locationAnalyticsQuery.isLoading ? (
+            <div className="grid gap-3 sm:grid-cols-4">
+              {Array.from({ length: 4 }).map((_, index) => (
+                <Skeleton key={index} className="h-20 w-full" />
+              ))}
+            </div>
+          ) : null}
+
+          {locationAnalyticsQuery.isError ? (
+            <ErrorState
+              description={formatApiError(locationAnalyticsQuery.error, 'Unable to load location analytics.')}
+              onRetry={() => void locationAnalyticsQuery.refetch()}
+            />
+          ) : null}
+
+          {locationAnalyticsQuery.data ? (
+            <>
+              <div className="grid gap-3 sm:grid-cols-4">
+                <MetricTile label="Views" value={locationAnalyticsQuery.data.totals.views} />
+                <MetricTile label="Favorite Adds" value={locationAnalyticsQuery.data.totals.favoritesAdds} />
+                <MetricTile label="Verified Reviews" value={locationAnalyticsQuery.data.totals.verifiedReviews} />
+                <MetricTile
+                  label="Verify -> Review"
+                  value={`${locationAnalyticsQuery.data.funnel.conversionRate.toFixed(1)}%`}
+                  subtitle={`${locationAnalyticsQuery.data.funnel.reviewSubmit}/${locationAnalyticsQuery.data.funnel.verifySuccess || 0}`}
+                />
+              </div>
+              <TrendCard title="Last 7 Days" points={locationAnalyticsQuery.data.trends.last7Days} compact />
+            </>
+          ) : null}
+        </CardContent>
+      </Card>
 
       <Card>
         <CardHeader>
@@ -801,5 +931,74 @@ function Field({
       {children}
       {error ? <p className="text-sm text-red-600">{error}</p> : null}
     </div>
+  );
+}
+
+function MetricTile({
+  label,
+  value,
+  subtitle,
+}: {
+  label: string;
+  value: string | number;
+  subtitle?: string;
+}) {
+  return (
+    <div className="rounded-md border border-border bg-muted/20 p-3">
+      <p className="text-xs uppercase tracking-wide text-muted-foreground">{label}</p>
+      <p className="mt-1 text-2xl font-semibold">{value}</p>
+      {subtitle ? <p className="text-xs text-muted-foreground">{subtitle}</p> : null}
+    </div>
+  );
+}
+
+function TrendCard({
+  title,
+  points,
+  compact = false,
+}: {
+  title: string;
+  points: OwnerAnalyticsTrendPoint[];
+  compact?: boolean;
+}) {
+  const maxTotal = Math.max(
+    1,
+    ...points.map((point) => point.views + point.favoritesAdds + point.verifySuccess + point.reviewSubmit),
+  );
+
+  const displayedPoints = compact ? points.slice(-7) : points;
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>{title}</CardTitle>
+        <CardDescription>Daily stacked activity from event tracking.</CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-2">
+        {displayedPoints.map((point) => {
+          const views = (point.views / maxTotal) * 100;
+          const favorites = (point.favoritesAdds / maxTotal) * 100;
+          const verify = (point.verifySuccess / maxTotal) * 100;
+          const reviews = (point.reviewSubmit / maxTotal) * 100;
+
+          return (
+            <div key={point.date} className="space-y-1">
+              <div className="flex items-center justify-between text-xs text-muted-foreground">
+                <span>{point.date}</span>
+                <span>
+                  V {point.views} • F {point.favoritesAdds} • S {point.verifySuccess} • R {point.reviewSubmit}
+                </span>
+              </div>
+              <div className="flex h-2 overflow-hidden rounded-full border border-border bg-background">
+                <div style={{ width: `${views}%` }} className="bg-primary" />
+                <div style={{ width: `${favorites}%` }} className="bg-emerald-500" />
+                <div style={{ width: `${verify}%` }} className="bg-amber-400" />
+                <div style={{ width: `${reviews}%` }} className="bg-indigo-400" />
+              </div>
+            </div>
+          );
+        })}
+      </CardContent>
+    </Card>
   );
 }

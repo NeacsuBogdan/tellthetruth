@@ -5,13 +5,14 @@ import {
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query';
-import { Flag, MessageSquareText } from 'lucide-react';
-import { Suspense, lazy, useEffect, useMemo, useState } from 'react';
+import { Flag, Heart, MessageSquareText } from 'lucide-react';
+import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { Link, useParams } from 'react-router-dom';
 import { toast } from 'sonner';
 import { z } from 'zod';
 import { ApiError } from '@/api/client';
+import { fireAndForgetEvent } from '@/api/events-service';
 import { getLocationDetails } from '@/api/location-service';
 import { createReport } from '@/api/moderation-service';
 import { createReview, listLocationReviews } from '@/api/review-service';
@@ -28,6 +29,7 @@ import { useAuthStore } from '@/store/auth-store';
 import { useVerificationStore } from '@/store/verification-store';
 
 const REVIEWS_PAGE_SIZE = 5;
+const FAVORITES_STORAGE_KEY = 'tellthetruth-favorite-locations';
 
 const LocationMap = lazy(async () => {
   const module = await import('@/components/location/location-map');
@@ -112,6 +114,8 @@ export function LocationDetailsPage() {
   const [activeReviewReportId, setActiveReviewReportId] = useState<string | null>(null);
   const [reviewReportReason, setReviewReportReason] = useState('');
   const [reviewReportError, setReviewReportError] = useState<string | null>(null);
+  const [favoritePublicIds, setFavoritePublicIds] = useState<string[]>([]);
+  const trackedViewPublicIdsRef = useRef<Set<string>>(new Set());
 
   const accessToken = useAuthStore((state) => state.accessToken);
   const queryClient = useQueryClient();
@@ -133,6 +137,22 @@ export function LocationDetailsPage() {
   useEffect(() => {
     setReviewsPage(1);
   }, [publicId]);
+
+  useEffect(() => {
+    const stored = localStorage.getItem(FAVORITES_STORAGE_KEY);
+    if (!stored) {
+      return;
+    }
+
+    try {
+      const parsed = JSON.parse(stored) as string[];
+      if (Array.isArray(parsed)) {
+        setFavoritePublicIds(parsed);
+      }
+    } catch {
+      // Ignore invalid localStorage payloads.
+    }
+  }, []);
 
   useEffect(() => {
     if (!storedPermit || !publicId) {
@@ -162,6 +182,26 @@ export function LocationDetailsPage() {
     enabled: publicId.length > 0,
   });
 
+  useEffect(() => {
+    if (!detailsQuery.data) {
+      return;
+    }
+
+    if (trackedViewPublicIdsRef.current.has(detailsQuery.data.publicId)) {
+      return;
+    }
+
+    trackedViewPublicIdsRef.current.add(detailsQuery.data.publicId);
+    fireAndForgetEvent({
+      accessToken,
+      eventType: 'VIEW_LOCATION',
+      locationPublicId: detailsQuery.data.publicId,
+      metadata: {
+        source: 'location_details_page',
+      },
+    });
+  }, [accessToken, detailsQuery.data]);
+
   const reviewsQuery = useQuery({
     queryKey: ['location-reviews', publicId, reviewsPage],
     queryFn: () =>
@@ -190,7 +230,18 @@ export function LocationDetailsPage() {
         comment: values.comment,
       });
     },
-    onSuccess: async () => {
+    onSuccess: async (payload) => {
+      fireAndForgetEvent({
+        accessToken,
+        eventType: 'REVIEW_SUBMIT',
+        locationPublicId: payload.locationPublicId,
+        dedupeKey: `review:${payload.review.id}`,
+        metadata: {
+          source: 'web',
+          rating: payload.review.rating,
+        },
+      });
+
       toast.success('Verified review submitted.');
 
       if (publicId) {
@@ -312,6 +363,31 @@ export function LocationDetailsPage() {
   const commentValue = reviewForm.watch('comment') ?? '';
   const commentCharacters = commentValue.trim().length;
   const commentWords = countWords(commentValue);
+  const isFavorited = publicId.length > 0 && favoritePublicIds.includes(publicId);
+
+  const toggleFavorite = () => {
+    if (!publicId) {
+      return;
+    }
+
+    const nextFavorites = isFavorited
+      ? favoritePublicIds.filter((item) => item !== publicId)
+      : [...favoritePublicIds, publicId];
+
+    setFavoritePublicIds(nextFavorites);
+    localStorage.setItem(FAVORITES_STORAGE_KEY, JSON.stringify(nextFavorites));
+
+    fireAndForgetEvent({
+      accessToken,
+      eventType: isFavorited ? 'FAVORITE_REMOVE' : 'FAVORITE_ADD',
+      locationPublicId: publicId,
+      metadata: {
+        source: 'location_details_page',
+      },
+    });
+
+    toast.success(isFavorited ? 'Removed from favorites.' : 'Added to favorites.');
+  };
 
   return (
     <div className="space-y-6">
@@ -385,6 +461,15 @@ export function LocationDetailsPage() {
               <div className="flex flex-wrap gap-2">
                 <Button variant="outline" asChild>
                   <Link to={`/locations/${detailsQuery.data.publicId}/verify`}>Start verification flow</Link>
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={toggleFavorite}
+                  className={isFavorited ? 'border-rose-200 text-rose-600 hover:bg-rose-50' : undefined}
+                >
+                  <Heart className={`h-4 w-4 ${isFavorited ? 'fill-current' : ''}`} />
+                  {isFavorited ? 'Favorited' : 'Add to favorites'}
                 </Button>
                 <Button
                   variant="ghost"

@@ -2,6 +2,13 @@ export type LocationStatus = 'PENDING' | 'ACTIVE' | 'HIDDEN';
 export type MediaKind = 'COVER' | 'GALLERY';
 export type ReportTargetType = 'LOCATION' | 'REVIEW';
 export type ReviewVisibilityStatus = 'VISIBLE' | 'HIDDEN';
+export type EventType =
+  | 'VIEW_LOCATION'
+  | 'CLICK_LOCATION'
+  | 'FAVORITE_ADD'
+  | 'FAVORITE_REMOVE'
+  | 'REVIEW_SUBMIT'
+  | 'VERIFY_SUCCESS';
 
 export interface LocationMedia {
   id: string;
@@ -110,6 +117,60 @@ export interface AdminOverview {
   hiddenLocationsCount: number;
   verifySuccessCount: number;
   moderationQueueTargets: number;
+}
+
+export interface OwnerAnalyticsTrendPoint {
+  date: string;
+  views: number;
+  favoritesAdds: number;
+  verifySuccess: number;
+  reviewSubmit: number;
+}
+
+export interface OwnerAnalyticsResponse {
+  totals: {
+    views: number;
+    favoritesAdds: number;
+    verifiedReviews: number;
+  };
+  funnel: {
+    verifySuccess: number;
+    reviewSubmit: number;
+    conversionRate: number;
+  };
+  trends: {
+    last7Days: OwnerAnalyticsTrendPoint[];
+    last30Days: OwnerAnalyticsTrendPoint[];
+  };
+  topLocations: Array<{
+    locationId: string;
+    publicId: string;
+    name: string;
+    views: number;
+    verifiedReviews: number;
+  }>;
+}
+
+export interface OwnerLocationAnalyticsResponse {
+  location: {
+    id: string;
+    publicId: string;
+    name: string;
+  };
+  totals: {
+    views: number;
+    favoritesAdds: number;
+    verifiedReviews: number;
+  };
+  funnel: {
+    verifySuccess: number;
+    reviewSubmit: number;
+    conversionRate: number;
+  };
+  trends: {
+    last7Days: OwnerAnalyticsTrendPoint[];
+    last30Days: OwnerAnalyticsTrendPoint[];
+  };
 }
 
 export interface PaginatedResponse<TItem> {

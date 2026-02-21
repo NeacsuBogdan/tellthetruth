@@ -2,6 +2,7 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { ExternalLink, MapPinned, Search } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { fireAndForgetEvent } from '@/api/events-service';
 import { listLocations } from '@/api/location-service';
 import { EmptyState } from '@/components/common/empty-state';
 import { ErrorState } from '@/components/common/error-state';
@@ -12,10 +13,12 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { useDebouncedValue } from '@/hooks/use-debounced-value';
+import { useAuthStore } from '@/store/auth-store';
 
 const PAGE_SIZE = 4;
 
 export function LocationsPage() {
+  const accessToken = useAuthStore((state) => state.accessToken);
   const [searchInput, setSearchInput] = useState('');
   const [category, setCategory] = useState('all');
   const [page, setPage] = useState(1);
@@ -133,10 +136,40 @@ export function LocationsPage() {
                     </div>
                     <div className="flex flex-wrap gap-2">
                       <Button asChild>
-                        <Link to={`/locations/${location.publicId}`}>Open details</Link>
+                        <Link
+                          to={`/locations/${location.publicId}`}
+                          onClick={() =>
+                            fireAndForgetEvent({
+                              accessToken,
+                              eventType: 'CLICK_LOCATION',
+                              locationPublicId: location.publicId,
+                              metadata: {
+                                source: 'locations_page',
+                                action: 'open_details',
+                              },
+                            })
+                          }
+                        >
+                          Open details
+                        </Link>
                       </Button>
                       <Button variant="outline" asChild>
-                        <a href={mapsUrl} target="_blank" rel="noreferrer">
+                        <a
+                          href={mapsUrl}
+                          target="_blank"
+                          rel="noreferrer"
+                          onClick={() =>
+                            fireAndForgetEvent({
+                              accessToken,
+                              eventType: 'CLICK_LOCATION',
+                              locationPublicId: location.publicId,
+                              metadata: {
+                                source: 'locations_page',
+                                action: 'open_maps',
+                              },
+                            })
+                          }
+                        >
                           <MapPinned className="h-4 w-4" />
                           Open in Maps
                           <ExternalLink className="h-4 w-4" />
