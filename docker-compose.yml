@@ -16,6 +16,114 @@ services:
       retries: 5
     volumes:
       - postgres_data:/var/lib/postgresql/data
+    networks:
+      - tellthetruth_net
+
+  ml:
+    build:
+      context: ./apps/ml
+      dockerfile: Dockerfile
+    container_name: tellthetruth_ml
+    restart: unless-stopped
+    environment:
+      ML_PORT: 8000
+      ML_MODELS_DIR: /app/models
+    ports:
+      - '${ML_PORT:-8000}:8000'
+    volumes:
+      - ml_models:/app/models
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'python',
+          '-c',
+          "import urllib.request; urllib.request.urlopen('http://localhost:8000/health', timeout=2)",
+        ]
+      interval: 15s
+      timeout: 5s
+      retries: 6
+    networks:
+      - tellthetruth_net
+
+  api:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    container_name: tellthetruth_api
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      ml:
+        condition: service_started
+    environment:
+      NODE_ENV: production
+      API_PORT: 3000
+      DATABASE_URL: postgresql://${POSTGRES_USER:-tellthetruth}:${POSTGRES_PASSWORD:-tellthetruth}@postgres:5432/${POSTGRES_DB:-tellthetruth}?schema=public
+      CORS_ORIGIN: http://localhost:${WEB_PORT:-5173}
+      TRUST_PROXY: 'true'
+      ENABLE_SWAGGER: ${ENABLE_SWAGGER:-true}
+      ENABLE_HELMET: ${ENABLE_HELMET:-true}
+      ENABLE_CSP: ${ENABLE_CSP:-true}
+      JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:-change_me_access_secret}
+      JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:-change_me_refresh_secret}
+      JWT_ACCESS_TTL: ${JWT_ACCESS_TTL:-15m}
+      JWT_REFRESH_TTL: ${JWT_REFRESH_TTL:-30d}
+      VERIFICATION_CHALLENGE_TTL_SECONDS: ${VERIFICATION_CHALLENGE_TTL_SECONDS:-120}
+      VERIFICATION_PERMIT_TTL_SECONDS: ${VERIFICATION_PERMIT_TTL_SECONDS:-600}
+      VERIFICATION_MAX_DISTANCE_METERS: ${VERIFICATION_MAX_DISTANCE_METERS:-150}
+      VERIFICATION_PIN_FALLBACK_MAX_DISTANCE_METERS: ${VERIFICATION_PIN_FALLBACK_MAX_DISTANCE_METERS:-1000}
+      MODERATION_AUTO_HIDE_REPORTS_THRESHOLD: ${MODERATION_AUTO_HIDE_REPORTS_THRESHOLD:-3}
+      ML_SERVICE_URL: http://ml:8000
+      ML_REQUEST_TIMEOUT_MS: ${ML_REQUEST_TIMEOUT_MS:-1200}
+      RECOMMENDATIONS_DEFAULT_LIMIT: ${RECOMMENDATIONS_DEFAULT_LIMIT:-12}
+      UPLOADS_CACHE_MAX_AGE_SECONDS: ${UPLOADS_CACHE_MAX_AGE_SECONDS:-86400}
+      UPLOADS_DIR: /workspace/apps/api/uploads
+    ports:
+      - '${API_PORT:-3000}:3000'
+    volumes:
+      - api_uploads:/workspace/apps/api/uploads
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "fetch('http://localhost:3000/api/health').then((r)=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))",
+        ]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+    networks:
+      - tellthetruth_net
+
+  web:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+      args:
+        VITE_API_URL: http://localhost:${API_PORT:-3000}/api
+    container_name: tellthetruth_web
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+    ports:
+      - '${WEB_PORT:-5173}:80'
+    healthcheck:
+      test: ['CMD-SHELL', 'wget -qO- http://localhost/ >/dev/null || exit 1']
+      interval: 20s
+      timeout: 5s
+      retries: 6
+    networks:
+      - tellthetruth_net
 
 volumes:
   postgres_data:
+  api_uploads:
+  ml_models:
+
+networks:
+  tellthetruth_net:
+    driver: bridge

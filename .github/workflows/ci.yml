@@ -35,7 +35,7 @@ jobs:
           python -m pip install -r apps/ml/requirements.txt
 
       - name: Install dependencies
-        run: pnpm install --no-frozen-lockfile
+        run: pnpm install --frozen-lockfile
 
       - name: Lint
         run: pnpm lint
@@ -48,6 +48,9 @@ jobs:
 
       - name: Build
         run: pnpm build
+
+      - name: Compose config validation
+        run: docker compose config > /tmp/docker-compose.resolved.yml
 
   ml-smoke:
     runs-on: ubuntu-latest

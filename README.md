@@ -20,12 +20,19 @@ packages/
 - ML: Python FastAPI inference service with offline implicit-ALS training and model artifacts.
 - Infra: Docker Compose for local development and GitHub Actions for CI.
 
-## Current Scope
+```mermaid
+flowchart LR
+  Browser[Web App]
+  API[NestJS API]
+  DB[(PostgreSQL)]
+  ML[FastAPI ML Service]
+  Files[(Local Uploads)]
 
-- Public/owner/admin web areas with verified review flows.
-- API modules for auth, locations/media, verification permits, reviews, moderation, analytics, events.
-- Recommendation endpoint in API with ML-first strategy and resilient fallback scoring.
-- ML service with train + inference + reload model endpoints.
+  Browser -->|REST /api| API
+  API -->|Prisma| DB
+  API -->|ML recommendations| ML
+  API -->|/uploads/*| Files
+```
 
 ## Prerequisites
 
@@ -34,7 +41,7 @@ packages/
 - Python 3.12+
 - Docker Desktop (or compatible Docker runtime)
 
-## Getting Started
+## Getting Started (Local)
 
 1. Install dependencies:
 
@@ -42,13 +49,20 @@ packages/
    pnpm install
    ```
 
-2. Start PostgreSQL:
+2. Start the full stack (postgres + api + web + ml):
 
    ```bash
-   docker compose up -d postgres
+   pnpm docker:up
    ```
 
-3. Run baseline quality commands:
+3. Open:
+
+   - Web: `http://localhost:5173`
+   - API: `http://localhost:3000/api`
+   - Swagger: `http://localhost:3000/api/docs`
+   - ML health: `http://localhost:8000/health`
+
+4. Run quality commands:
 
    ```bash
    python -m pip install -r apps/ml/requirements.txt
@@ -58,15 +72,64 @@ packages/
    pnpm build
    ```
 
-4. Stop PostgreSQL when done:
+5. Stop stack when done:
 
    ```bash
-   docker compose down
+   pnpm docker:down
    ```
 
 ## Environment
 
 Copy `.env.example` to `.env` and adjust values as needed.
+
+## Security Hardening
+
+- Request IDs are generated per request and returned in `x-request-id`.
+- Consistent error format: `{ code, message, details?, requestId }`.
+- Helmet enabled with CSP, frame/object restrictions, no-referrer policy.
+- CORS allowlist via `CORS_ORIGIN`.
+- Compression + JSON body size limits.
+
+## Performance Notes
+
+- Standard pagination shape across API lists.
+- Tuned page bounds for safer offset pagination.
+- Added stage-10 DB indexes:
+  - `locations(status, created_at)`
+  - `locations(owner_user_id, created_at)`
+  - `reviews(status, created_at)`
+  - `events(user_id, created_at)`
+  - `events(session_id, created_at)`
+- Web build chunk splitting configured in `apps/web/vite.config.ts`.
+
+## CI Pipeline
+
+GitHub Actions (`.github/workflows/ci.yml`) runs:
+
+- lint
+- typecheck
+- test
+- build
+- ML smoke test
+- docker compose config validation
+
+## Screenshot Guidance
+
+Portfolio capture checklist (manual):
+
+1. Start stack: `pnpm docker:up`
+2. Public:
+   - Home (`/`)
+   - Locations list (`/locations`)
+   - Location details + verify entry (`/locations/:publicId`)
+   - Recommendations (`/recommendations`)
+3. Owner:
+   - Dashboard (`/owner`)
+   - Owner locations list (`/owner/locations`)
+   - Owner location details (`/owner/locations/:id`)
+4. Admin:
+   - Overview (`/admin`)
+   - Moderation queue (`/admin/moderation`)
 
 ## Branching
 

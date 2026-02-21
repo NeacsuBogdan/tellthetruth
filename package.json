@@ -13,6 +13,9 @@
     "typecheck": "pnpm -r --if-present typecheck",
     "test": "pnpm -r --if-present test",
     "build": "pnpm -r --if-present build",
+    "docker:up": "docker compose up --build -d",
+    "docker:down": "docker compose down --remove-orphans",
+    "docker:logs": "docker compose logs -f --tail=200",
     "format": "prettier --check .",
     "format:write": "prettier --write ."
   },
