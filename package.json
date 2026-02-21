@@ -9,6 +9,9 @@
   },
   "scripts": {
     "dev": "pnpm -r --parallel --if-present dev",
+    "seed": "pnpm --filter @tellthetruth/api seed",
+    "e2e": "pnpm --filter @tellthetruth/web e2e",
+    "e2e:ui": "pnpm --filter @tellthetruth/web e2e:ui",
     "lint": "pnpm -r --if-present lint",
     "typecheck": "pnpm -r --if-present typecheck",
     "test": "pnpm -r --if-present test",

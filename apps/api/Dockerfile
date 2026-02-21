@@ -21,4 +21,4 @@ WORKDIR /workspace/apps/api
 RUN mkdir -p uploads
 
 EXPOSE 3000
-CMD ["sh", "-c", "pnpm prisma migrate deploy --schema prisma/schema.prisma && pnpm start"]
+CMD ["sh", "-c", "pnpm prisma db push --accept-data-loss --schema prisma/schema.prisma && pnpm start"]
