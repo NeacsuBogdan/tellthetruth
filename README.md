@@ -17,24 +17,21 @@ packages/
 
 - Frontend: React + TypeScript + Vite, TanStack Query, Zustand, Tailwind + shadcn/ui.
 - API: NestJS + TypeScript, Prisma + PostgreSQL, OpenAPI, structured logging.
-- ML: Python FastAPI service with offline training + online inference.
+- ML: Python FastAPI inference service with offline implicit-ALS training and model artifacts.
 - Infra: Docker Compose for local development and GitHub Actions for CI.
 
-## Stage 0 Scope
+## Current Scope
 
-- Workspace bootstrap with `pnpm`.
-- Shared base config:
-  - TypeScript base config
-  - ESLint flat config
-  - Prettier and EditorConfig
-- Initial directory structure for all apps/packages.
-- Local Docker Compose with PostgreSQL only.
-- CI skeleton workflow for lint/typecheck/test/build + ML smoke placeholder.
+- Public/owner/admin web areas with verified review flows.
+- API modules for auth, locations/media, verification permits, reviews, moderation, analytics, events.
+- Recommendation endpoint in API with ML-first strategy and resilient fallback scoring.
+- ML service with train + inference + reload model endpoints.
 
 ## Prerequisites
 
 - Node.js 20+
 - pnpm 9+
+- Python 3.12+
 - Docker Desktop (or compatible Docker runtime)
 
 ## Getting Started
@@ -54,6 +51,7 @@ packages/
 3. Run baseline quality commands:
 
    ```bash
+   python -m pip install -r apps/ml/requirements.txt
    pnpm lint
    pnpm typecheck
    pnpm test

@@ -34,3 +34,7 @@ __pycache__/
 # Local uploads
 apps/api/uploads/*
 !apps/api/uploads/.gitkeep
+
+# ML model artifacts
+apps/ml/models/*
+!apps/ml/models/.gitkeep
