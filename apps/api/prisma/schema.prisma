@@ -20,12 +20,13 @@ enum LocationStatus {
 }
 
 model User {
-  id           String     @id @default(cuid())
-  email        String     @unique
-  passwordHash String     @map("password_hash")
-  role         UserRole   @default(USER)
-  createdAt    DateTime   @default(now()) @map("created_at")
-  locations    Location[]
+  id            String         @id @default(cuid())
+  email         String         @unique
+  passwordHash  String         @map("password_hash")
+  role          UserRole       @default(USER)
+  createdAt     DateTime       @default(now()) @map("created_at")
+  locations     Location[]
+  refreshTokens RefreshToken[]
 
   @@map("users")
 }
@@ -47,4 +48,16 @@ model Location {
 
   @@index([publicId], map: "locations_public_id_idx")
   @@map("locations")
+}
+
+model RefreshToken {
+  tokenHash String    @id @map("token_hash")
+  userId    String    @map("user_id")
+  expiresAt DateTime  @map("expires_at")
+  revokedAt DateTime? @map("revoked_at")
+  createdAt DateTime  @default(now()) @map("created_at")
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId], map: "refresh_tokens_user_id_idx")
+  @@map("refresh_tokens")
 }
