@@ -31,6 +31,38 @@ export interface LocationDetails extends LocationSummary {
   galleryUrls: string[];
 }
 
+export interface LocationReview {
+  id: string;
+  locationId: string;
+  userId: string;
+  authorLabel: string;
+  rating: number;
+  tags: string[];
+  comment: string;
+  verifiedAt: string;
+  createdAt: string;
+}
+
+export interface LocationReviewsResponse extends PaginatedResponse<LocationReview> {
+  summary: {
+    averageRating: number;
+    reviewCount: number;
+  };
+}
+
+export interface CreateReviewInput {
+  permitId: string;
+  rating: number;
+  tags: string[];
+  comment: string;
+}
+
+export interface CreateReviewResponse {
+  review: LocationReview;
+  locationId: string;
+  locationPublicId: string;
+}
+
 export interface PaginatedResponse<TItem> {
   items: TItem[];
   page: number;

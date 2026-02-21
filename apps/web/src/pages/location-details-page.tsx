@@ -1,18 +1,64 @@
-import { useQuery } from '@tanstack/react-query';
-import { Suspense, lazy } from 'react';
+import { zodResolver } from '@hookform/resolvers/zod';
+import {
+  keepPreviousData,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query';
+import { MessageSquareText } from 'lucide-react';
+import { Suspense, lazy, useEffect, useMemo, useState } from 'react';
+import { useForm } from 'react-hook-form';
 import { Link, useParams } from 'react-router-dom';
+import { toast } from 'sonner';
+import { z } from 'zod';
+import { ApiError } from '@/api/client';
 import { getLocationDetails } from '@/api/location-service';
+import { createReview, listLocationReviews } from '@/api/review-service';
 import { EmptyState } from '@/components/common/empty-state';
 import { ErrorState } from '@/components/common/error-state';
+import { PaginationControls } from '@/components/common/pagination-controls';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
+import { Textarea } from '@/components/ui/textarea';
+import { useAuthStore } from '@/store/auth-store';
+import { useVerificationStore } from '@/store/verification-store';
+
+const REVIEWS_PAGE_SIZE = 5;
 
 const LocationMap = lazy(async () => {
   const module = await import('@/components/location/location-map');
   return { default: module.LocationMap };
 });
+
+const countWords = (value: string): number => {
+  const words = value.match(/[A-Za-z0-9]+(?:['-][A-Za-z0-9]+)*/g);
+  return words ? words.length : 0;
+};
+
+const parseTags = (value: string): string[] =>
+  value
+    .split(',')
+    .map((tag) => tag.trim())
+    .filter((tag) => tag.length > 0)
+    .slice(0, 20);
+
+const reviewFormSchema = z.object({
+  rating: z.coerce.number().int().min(1).max(5),
+  tagsCsv: z.string().trim().optional(),
+  comment: z
+    .string()
+    .trim()
+    .min(80, 'Comment must be at least 80 characters long.')
+    .max(800, 'Comment must be at most 800 characters long.')
+    .refine((comment) => countWords(comment) >= 12, {
+      message: 'Comment must include at least 12 words.',
+    }),
+});
+
+type ReviewFormValues = z.infer<typeof reviewFormSchema>;
 
 function LocationDetailsSkeleton() {
   return (
@@ -33,15 +79,151 @@ function LocationDetailsSkeleton() {
   );
 }
 
+function ReviewsListSkeleton() {
+  return (
+    <div className="space-y-3">
+      {Array.from({ length: 3 }).map((_, index) => (
+        <div key={index} className="space-y-2 rounded-md border border-border p-4">
+          <Skeleton className="h-5 w-40" />
+          <Skeleton className="h-4 w-full" />
+          <Skeleton className="h-4 w-11/12" />
+        </div>
+      ))}
+    </div>
+  );
+}
+
 export function LocationDetailsPage() {
   const params = useParams<{ publicId: string }>();
   const publicId = params.publicId ?? '';
+  const [reviewsPage, setReviewsPage] = useState(1);
+
+  const accessToken = useAuthStore((state) => state.accessToken);
+  const queryClient = useQueryClient();
+
+  const clearPermit = useVerificationStore((state) => state.clearPermit);
+  const storedPermit = useVerificationStore((state) =>
+    publicId ? state.permitsByLocationPublicId[publicId] : undefined,
+  );
+
+  const reviewForm = useForm<ReviewFormValues>({
+    resolver: zodResolver(reviewFormSchema),
+    defaultValues: {
+      rating: 5,
+      tagsCsv: '',
+      comment: '',
+    },
+  });
+
+  useEffect(() => {
+    setReviewsPage(1);
+  }, [publicId]);
+
+  useEffect(() => {
+    if (!storedPermit || !publicId) {
+      return;
+    }
+
+    if (new Date(storedPermit.expiresAt) <= new Date()) {
+      clearPermit(publicId);
+    }
+  }, [clearPermit, publicId, storedPermit]);
+
+  const activePermit = useMemo(() => {
+    if (!storedPermit) {
+      return null;
+    }
+
+    if (new Date(storedPermit.expiresAt) <= new Date()) {
+      return null;
+    }
+
+    return storedPermit;
+  }, [storedPermit]);
 
   const detailsQuery = useQuery({
     queryKey: ['location-details', publicId],
     queryFn: () => getLocationDetails(publicId),
     enabled: publicId.length > 0,
   });
+
+  const reviewsQuery = useQuery({
+    queryKey: ['location-reviews', publicId, reviewsPage],
+    queryFn: () =>
+      listLocationReviews(publicId, {
+        page: reviewsPage,
+        pageSize: REVIEWS_PAGE_SIZE,
+      }),
+    placeholderData: keepPreviousData,
+    enabled: publicId.length > 0,
+  });
+
+  const submitReviewMutation = useMutation({
+    mutationFn: async (values: ReviewFormValues) => {
+      if (!accessToken) {
+        throw new Error('Login is required to submit a review.');
+      }
+
+      if (!activePermit) {
+        throw new Error('A valid review permit is required before submitting.');
+      }
+
+      return createReview(accessToken, {
+        permitId: activePermit.permitId,
+        rating: values.rating,
+        tags: parseTags(values.tagsCsv ?? ''),
+        comment: values.comment,
+      });
+    },
+    onSuccess: async () => {
+      toast.success('Verified review submitted.');
+
+      if (publicId) {
+        clearPermit(publicId);
+      }
+
+      reviewForm.reset({
+        rating: 5,
+        tagsCsv: '',
+        comment: '',
+      });
+      setReviewsPage(1);
+
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['location-details', publicId] }),
+        queryClient.invalidateQueries({ queryKey: ['location-reviews', publicId] }),
+      ]);
+    },
+    onError: (error) => {
+      const message =
+        error instanceof ApiError
+          ? error.message
+          : error instanceof Error
+            ? error.message
+            : 'Unable to submit verified review right now.';
+      toast.error(message);
+    },
+  });
+
+  const onSubmitReview = reviewForm.handleSubmit(async (values) => {
+    await submitReviewMutation.mutateAsync(values);
+  });
+
+  const summary = reviewsQuery.data?.summary
+    ? reviewsQuery.data.summary
+    : detailsQuery.data
+      ? {
+          averageRating: detailsQuery.data.averageRating,
+          reviewCount: detailsQuery.data.reviewCount,
+        }
+      : {
+          averageRating: 0,
+          reviewCount: 0,
+        };
+
+  const commentValue = reviewForm.watch('comment') ?? '';
+  const commentCharacters = commentValue.trim().length;
+  const commentWords = countWords(commentValue);
 
   return (
     <div className="space-y-6">
@@ -109,8 +291,7 @@ export function LocationDetailsPage() {
               <div className="rounded-md border border-border bg-muted/20 p-4 text-sm">
                 <p className="font-medium">Verified review summary</p>
                 <p className="mt-1 text-muted-foreground">
-                  Average {detailsQuery.data.averageRating.toFixed(1)} from {detailsQuery.data.reviewCount}{' '}
-                  verified reviews.
+                  Average {summary.averageRating.toFixed(1)} from {summary.reviewCount} verified reviews.
                 </p>
               </div>
               <Button variant="outline" asChild>
@@ -130,12 +311,177 @@ export function LocationDetailsPage() {
 
           <Card>
             <CardHeader>
-              <CardTitle>Verified reviews</CardTitle>
-              <CardDescription>Reviews list UI lands in Stage 6.</CardDescription>
+              <CardTitle className="flex items-center gap-2">
+                <MessageSquareText className="h-5 w-5" />
+                Write a verified review
+              </CardTitle>
+              <CardDescription>
+                Reviews require a fresh one-time permit from this location's verification flow.
+              </CardDescription>
             </CardHeader>
-            <CardContent className="space-y-3">
-              <Skeleton className="h-16 w-full" />
-              <Skeleton className="h-16 w-full" />
+            <CardContent className="space-y-4">
+              {!accessToken ? (
+                <EmptyState
+                  title="Login required"
+                  description="Sign in to submit verified reviews after successful location verification."
+                  actionLabel="Go to login"
+                  actionHref="/auth/login"
+                />
+              ) : null}
+
+              {accessToken && !activePermit ? (
+                <EmptyState
+                  title="No active review permit"
+                  description="Complete verification for this location first. Permit expires in 10 minutes."
+                  actionLabel="Start verification"
+                  actionHref={`/locations/${publicId}/verify`}
+                />
+              ) : null}
+
+              {accessToken && activePermit ? (
+                <>
+                  <div className="flex flex-wrap items-center gap-2 rounded-md border border-border bg-muted/20 p-3 text-sm">
+                    <Badge>{activePermit.method}</Badge>
+                    <Badge variant="outline">{activePermit.distanceMeters}m from location</Badge>
+                    <Badge variant="outline">
+                      Expires {new Date(activePermit.expiresAt).toLocaleTimeString()}
+                    </Badge>
+                  </div>
+
+                  <form className="space-y-4" onSubmit={(event) => void onSubmitReview(event)} noValidate>
+                    <div className="space-y-1">
+                      <label className="text-sm font-medium" htmlFor="review-rating">
+                        Rating
+                      </label>
+                      <select
+                        id="review-rating"
+                        className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        {...reviewForm.register('rating')}
+                      >
+                        {[5, 4, 3, 2, 1].map((value) => (
+                          <option key={value} value={value}>
+                            {value}/5
+                          </option>
+                        ))}
+                      </select>
+                      {reviewForm.formState.errors.rating ? (
+                        <p className="text-sm text-red-600">{reviewForm.formState.errors.rating.message}</p>
+                      ) : null}
+                    </div>
+
+                    <div className="space-y-1">
+                      <label className="text-sm font-medium" htmlFor="review-tags">
+                        Tags (comma separated)
+                      </label>
+                      <Input id="review-tags" placeholder="cozy, clean, quick-service" {...reviewForm.register('tagsCsv')} />
+                      {reviewForm.formState.errors.tagsCsv ? (
+                        <p className="text-sm text-red-600">{reviewForm.formState.errors.tagsCsv.message}</p>
+                      ) : null}
+                    </div>
+
+                    <div className="space-y-1">
+                      <label className="text-sm font-medium" htmlFor="review-comment">
+                        Comment
+                      </label>
+                      <Textarea
+                        id="review-comment"
+                        placeholder="Describe your verified visit in detail (80-800 chars, at least 12 words)."
+                        className="min-h-36"
+                        {...reviewForm.register('comment')}
+                      />
+                      <p className="text-xs text-muted-foreground">
+                        {commentCharacters} / 800 chars • {commentWords} words
+                      </p>
+                      {reviewForm.formState.errors.comment ? (
+                        <p className="text-sm text-red-600">{reviewForm.formState.errors.comment.message}</p>
+                      ) : null}
+                    </div>
+
+                    {submitReviewMutation.isError ? (
+                      <p className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
+                        {submitReviewMutation.error instanceof ApiError
+                          ? submitReviewMutation.error.message
+                          : submitReviewMutation.error instanceof Error
+                            ? submitReviewMutation.error.message
+                            : 'Unable to submit review right now.'}
+                      </p>
+                    ) : null}
+
+                    <Button type="submit" disabled={submitReviewMutation.isPending}>
+                      {submitReviewMutation.isPending ? 'Submitting review...' : 'Submit verified review'}
+                    </Button>
+                  </form>
+                </>
+              ) : null}
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle>Verified reviews</CardTitle>
+              <CardDescription>
+                Only reviews submitted through QR + proximity verification appear here.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              {reviewsQuery.isLoading ? <ReviewsListSkeleton /> : null}
+
+              {reviewsQuery.isError ? (
+                <ErrorState
+                  description={
+                    reviewsQuery.error instanceof Error
+                      ? reviewsQuery.error.message
+                      : 'Unable to load reviews right now.'
+                  }
+                  onRetry={() => void reviewsQuery.refetch()}
+                />
+              ) : null}
+
+              {reviewsQuery.data && reviewsQuery.data.items.length === 0 ? (
+                <EmptyState
+                  title="No verified reviews yet"
+                  description="Be the first verified visitor to share your experience for this location."
+                  actionLabel="Start verification"
+                  actionHref={`/locations/${publicId}/verify`}
+                />
+              ) : null}
+
+              {reviewsQuery.data && reviewsQuery.data.items.length > 0 ? (
+                <>
+                  <div className="space-y-3">
+                    {reviewsQuery.data.items.map((review) => (
+                      <article key={review.id} className="space-y-3 rounded-md border border-border p-4">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <Badge>{review.rating}/5</Badge>
+                            <Badge variant="outline">{review.authorLabel}</Badge>
+                          </div>
+                          <p className="text-xs text-muted-foreground">
+                            {new Date(review.createdAt).toLocaleString()}
+                          </p>
+                        </div>
+                        <p className="text-sm leading-6 text-foreground">{review.comment}</p>
+                        {review.tags.length > 0 ? (
+                          <div className="flex flex-wrap gap-2">
+                            {review.tags.map((tag) => (
+                              <Badge key={`${review.id}-${tag}`} variant="outline">
+                                {tag}
+                              </Badge>
+                            ))}
+                          </div>
+                        ) : null}
+                      </article>
+                    ))}
+                  </div>
+
+                  <PaginationControls
+                    page={reviewsQuery.data.page}
+                    pageSize={reviewsQuery.data.pageSize}
+                    total={reviewsQuery.data.total}
+                    onPageChange={setReviewsPage}
+                  />
+                </>
+              ) : null}
             </CardContent>
           </Card>
         </div>
