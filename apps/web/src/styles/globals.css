@@ -1,0 +1,41 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --background: 210 20% 98%;
+    --foreground: 222 47% 11%;
+    --card: 0 0% 100%;
+    --card-foreground: 222 47% 11%;
+    --primary: 226 70% 52%;
+    --primary-foreground: 210 20% 98%;
+    --secondary: 215 32% 92%;
+    --secondary-foreground: 222 47% 11%;
+    --muted: 214 32% 94%;
+    --muted-foreground: 215 16% 45%;
+    --border: 214 23% 88%;
+    --input: 214 23% 88%;
+    --ring: 226 70% 52%;
+    --success: 160 84% 39%;
+    --success-foreground: 150 40% 96%;
+  }
+
+  * {
+    @apply border-border;
+  }
+
+  body {
+    @apply bg-background text-foreground antialiased;
+    font-family: 'Inter Variable', 'Inter', sans-serif;
+    min-height: 100vh;
+    background-image: radial-gradient(circle at 5% 0%, rgb(191 219 254 / 0.2), transparent 40%),
+      radial-gradient(circle at 95% 20%, rgb(224 231 255 / 0.28), transparent 45%);
+  }
+}
+
+@layer utilities {
+  .text-balance {
+    text-wrap: balance;
+  }
+}
