@@ -11,6 +11,7 @@ import {
   LocationStatus,
   MediaKind,
   Prisma,
+  ReviewStatus,
   type Location,
   type LocationMedia,
 } from '@prisma/client';
@@ -27,6 +28,11 @@ import { STORAGE_PROVIDER, type StorageProvider } from '../storage/storage-provi
 
 interface LocationWithMedia extends Location {
   media: LocationMedia[];
+}
+
+interface LocationReviewStats {
+  averageRating: number;
+  reviewCount: number;
 }
 
 export interface LocationMediaView {
@@ -103,6 +109,11 @@ const locationInclude = {
   },
 } satisfies Prisma.LocationInclude;
 
+const DEFAULT_REVIEW_STATS: LocationReviewStats = {
+  averageRating: 0,
+  reviewCount: 0,
+};
+
 @Injectable()
 export class LocationsService {
   constructor(
@@ -151,9 +162,10 @@ export class LocationsService {
       }),
       this.prisma.location.count({ where }),
     ]);
+    const reviewStatsByLocationId = await this.loadReviewStats(items.map((item) => item.id));
 
     return {
-      items: items.map((item) => this.toLocationView(item)),
+      items: items.map((item) => this.toLocationView(item, reviewStatsByLocationId.get(item.id))),
       page: query.page,
       pageSize: query.pageSize,
       total,
@@ -175,8 +187,8 @@ export class LocationsService {
         message: 'Location not found.',
       });
     }
-
-    return this.toLocationView(location);
+    const reviewStatsByLocationId = await this.loadReviewStats([location.id]);
+    return this.toLocationView(location, reviewStatsByLocationId.get(location.id));
   }
 
   async listOwnedLocations(user: JwtAccessPayload, query: ListLocationsQuery): Promise<PaginatedLocationResponse> {
@@ -224,9 +236,10 @@ export class LocationsService {
       }),
       this.prisma.location.count({ where }),
     ]);
+    const reviewStatsByLocationId = await this.loadReviewStats(items.map((item) => item.id));
 
     return {
-      items: items.map((item) => this.toLocationView(item)),
+      items: items.map((item) => this.toLocationView(item, reviewStatsByLocationId.get(item.id))),
       page: query.page,
       pageSize: query.pageSize,
       total,
@@ -247,7 +260,8 @@ export class LocationsService {
     }
 
     this.ensureCanManageLocation(user, location.ownerUserId);
-    return this.toLocationView(location);
+    const reviewStatsByLocationId = await this.loadReviewStats([location.id]);
+    return this.toLocationView(location, reviewStatsByLocationId.get(location.id));
   }
 
   async createLocation(user: JwtAccessPayload, input: CreateLocationInput): Promise<LocationView> {
@@ -482,7 +496,10 @@ export class LocationsService {
     return { success: true };
   }
 
-  private toLocationView(location: LocationWithMedia): LocationView {
+  private toLocationView(
+    location: LocationWithMedia,
+    reviewStats: LocationReviewStats = DEFAULT_REVIEW_STATS,
+  ): LocationView {
     const media = location.media.map((item) => ({
       id: item.id,
       url: item.url,
@@ -509,9 +526,42 @@ export class LocationsService {
       media,
       coverUrl: cover?.url ?? null,
       galleryUrls: gallery,
-      averageRating: 0,
-      reviewCount: 0,
+      averageRating: reviewStats.averageRating,
+      reviewCount: reviewStats.reviewCount,
     };
+  }
+
+  private async loadReviewStats(locationIds: string[]): Promise<Map<string, LocationReviewStats>> {
+    const stats = new Map<string, LocationReviewStats>();
+
+    if (locationIds.length === 0) {
+      return stats;
+    }
+
+    const grouped = await this.prisma.review.groupBy({
+      by: ['locationId'],
+      where: {
+        locationId: {
+          in: locationIds,
+        },
+        status: ReviewStatus.VISIBLE,
+      },
+      _avg: {
+        rating: true,
+      },
+      _count: {
+        _all: true,
+      },
+    });
+
+    for (const entry of grouped) {
+      stats.set(entry.locationId, {
+        averageRating: Number(entry._avg.rating ?? 0),
+        reviewCount: entry._count._all,
+      });
+    }
+
+    return stats;
   }
 
   private ensureCanManageLocation(user: JwtAccessPayload, ownerUserId: string | null): void {

@@ -29,6 +29,11 @@ enum ReviewPermitMethod {
   GPS_PIN
 }
 
+enum ReviewStatus {
+  VISIBLE
+  HIDDEN
+}
+
 model User {
   id            String         @id @default(cuid())
   email         String         @unique
@@ -38,6 +43,7 @@ model User {
   locations     Location[]
   refreshTokens RefreshToken[]
   reviewPermits ReviewPermit[]
+  reviews       Review[]
 
   @@map("users")
 }
@@ -60,6 +66,7 @@ model Location {
   verificationSettings   LocationVerificationSettings?
   verificationChallenges VerificationChallenge[]
   reviewPermits          ReviewPermit[]
+  reviews                Review[]
 
   @@index([publicId], map: "locations_public_id_idx")
   @@map("locations")
@@ -126,4 +133,21 @@ model ReviewPermit {
   @@index([userId], map: "review_permits_user_id_idx")
   @@index([locationId], map: "review_permits_location_id_idx")
   @@map("review_permits")
+}
+
+model Review {
+  id         String       @id @default(cuid())
+  locationId String       @map("location_id")
+  userId     String       @map("user_id")
+  rating     Int
+  tags       String[]
+  comment    String
+  verifiedAt DateTime     @map("verified_at")
+  createdAt  DateTime     @default(now()) @map("created_at")
+  status     ReviewStatus @default(VISIBLE)
+  location   Location     @relation(fields: [locationId], references: [id], onDelete: Cascade)
+  user       User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([locationId, createdAt], map: "reviews_location_id_created_at_idx")
+  @@map("reviews")
 }

@@ -5,6 +5,7 @@ import { AuthModule } from './auth/auth.module';
 import { HealthModule } from './health/health.module';
 import { LocationsModule } from './locations/locations.module';
 import { PrismaModule } from './prisma/prisma.module';
+import { ReviewsModule } from './reviews/reviews.module';
 import { UsersModule } from './users/users.module';
 import { VerificationModule } from './verification/verification.module';
 
@@ -23,6 +24,7 @@ import { VerificationModule } from './verification/verification.module';
     UsersModule,
     LocationsModule,
     VerificationModule,
+    ReviewsModule,
   ],
   providers: [
     {
