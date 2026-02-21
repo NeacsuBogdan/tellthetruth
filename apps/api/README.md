@@ -37,6 +37,22 @@ Media storage:
 - URL format persisted in DB: `/uploads/<filename>`
 - File restrictions: jpeg/png/webp, max 10MB, magic-bytes validation
 
+## Stage 5 verification endpoints
+
+- User verification:
+  - `POST /api/verification/challenge`
+  - `POST /api/verification/permit`
+- Owner PIN settings:
+  - `GET /api/owner/locations/:id/verification-settings`
+  - `PATCH /api/owner/locations/:id/verification-settings`
+  - `POST /api/owner/locations/:id/verification-settings/rotate-pin`
+
+Verification logic:
+
+- Haversine distance check
+- configurable distance threshold + PIN fallback threshold
+- one-time challenge and one-time review permit issuance
+
 ## Commands
 
 ```bash

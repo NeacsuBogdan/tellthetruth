@@ -24,6 +24,11 @@ enum MediaKind {
   GALLERY
 }
 
+enum ReviewPermitMethod {
+  GPS
+  GPS_PIN
+}
+
 model User {
   id            String         @id @default(cuid())
   email         String         @unique
@@ -32,6 +37,7 @@ model User {
   createdAt     DateTime       @default(now()) @map("created_at")
   locations     Location[]
   refreshTokens RefreshToken[]
+  reviewPermits ReviewPermit[]
 
   @@map("users")
 }
@@ -51,6 +57,9 @@ model Location {
   ownerUserId String?        @map("owner_user_id")
   owner       User?          @relation(fields: [ownerUserId], references: [id])
   media       LocationMedia[]
+  verificationSettings   LocationVerificationSettings?
+  verificationChallenges VerificationChallenge[]
+  reviewPermits          ReviewPermit[]
 
   @@index([publicId], map: "locations_public_id_idx")
   @@map("locations")
@@ -78,4 +87,43 @@ model RefreshToken {
 
   @@index([userId], map: "refresh_tokens_user_id_idx")
   @@map("refresh_tokens")
+}
+
+model LocationVerificationSettings {
+  locationId      String    @id @map("location_id")
+  pinModeEnabled  Boolean   @default(false) @map("pin_mode_enabled")
+  currentPinHash  String?   @map("current_pin_hash")
+  pinRotatesAt    DateTime? @map("pin_rotates_at")
+  updatedAt       DateTime  @updatedAt @map("updated_at")
+  location        Location  @relation(fields: [locationId], references: [id], onDelete: Cascade)
+
+  @@map("location_verification_settings")
+}
+
+model VerificationChallenge {
+  id        String   @id @default(cuid())
+  locationId String  @map("location_id")
+  nonce     String
+  expiresAt DateTime @map("expires_at")
+  createdAt DateTime @default(now()) @map("created_at")
+  location  Location @relation(fields: [locationId], references: [id], onDelete: Cascade)
+
+  @@index([locationId], map: "verification_challenges_location_id_idx")
+  @@map("verification_challenges")
+}
+
+model ReviewPermit {
+  id         String            @id @default(cuid())
+  userId     String            @map("user_id")
+  locationId String            @map("location_id")
+  issuedAt   DateTime          @default(now()) @map("issued_at")
+  expiresAt  DateTime          @map("expires_at")
+  usedAt     DateTime?         @map("used_at")
+  method     ReviewPermitMethod
+  user       User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  location   Location          @relation(fields: [locationId], references: [id], onDelete: Cascade)
+
+  @@index([userId], map: "review_permits_user_id_idx")
+  @@index([locationId], map: "review_permits_location_id_idx")
+  @@map("review_permits")
 }
