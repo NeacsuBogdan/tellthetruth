@@ -1,0 +1,12 @@
+{
+  "name": "@tellthetruth/api",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "node -e \"console.log('API scaffold will be added in Stage 1')\"",
+    "lint": "node -e \"console.log('API lint setup arrives in Stage 1')\"",
+    "typecheck": "node -e \"console.log('API typecheck setup arrives in Stage 1')\"",
+    "test": "node -e \"console.log('API test setup arrives in Stage 1')\"",
+    "build": "node -e \"console.log('API build setup arrives in Stage 1')\""
+  }
+}

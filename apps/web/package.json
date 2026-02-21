@@ -1,0 +1,12 @@
+{
+  "name": "@tellthetruth/web",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "node -e \"console.log('Web scaffold will be added in Stage 2')\"",
+    "lint": "node -e \"console.log('Web lint setup arrives in Stage 2')\"",
+    "typecheck": "node -e \"console.log('Web typecheck setup arrives in Stage 2')\"",
+    "test": "node -e \"console.log('Web test setup arrives in Stage 2')\"",
+    "build": "node -e \"console.log('Web build setup arrives in Stage 2')\""
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "name": "@tellthetruth/ml",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "node -e \"console.log('ML FastAPI service scaffold will be added in Stage 9')\"",
+    "lint": "node -e \"console.log('ML lint setup arrives in Stage 9')\"",
+    "typecheck": "node -e \"console.log('ML checks arrive in Stage 9')\"",
+    "test": "node -e \"console.log('ML smoke tests arrive in Stage 9')\"",
+    "build": "node -e \"console.log('ML container build setup arrives in Stage 9')\""
+  }
+}
