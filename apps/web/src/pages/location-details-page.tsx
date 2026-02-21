@@ -113,7 +113,9 @@ export function LocationDetailsPage() {
                   verified reviews.
                 </p>
               </div>
-              <Button variant="outline">Start verification flow (Stage 5)</Button>
+              <Button variant="outline" asChild>
+                <Link to={`/locations/${detailsQuery.data.publicId}/verify`}>Start verification flow</Link>
+              </Button>
             </CardContent>
           </Card>
 

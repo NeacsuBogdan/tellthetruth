@@ -17,6 +17,11 @@ import {
   updateOwnedLocation,
   uploadLocationMedia,
 } from '@/api/location-service';
+import {
+  getOwnerVerificationSettings,
+  rotateOwnerPin,
+  updateOwnerVerificationSettings,
+} from '@/api/verification-service';
 import { EmptyState } from '@/components/common/empty-state';
 import { ErrorState } from '@/components/common/error-state';
 import { LocationPinPicker } from '@/components/location/location-pin-picker';
@@ -352,6 +357,8 @@ export function OwnerLocationDetailsPage() {
   const accessToken = useAuthStore((state) => state.accessToken);
   const [uploadKind, setUploadKind] = useState<MediaKind>('GALLERY');
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [customPin, setCustomPin] = useState('');
+  const [rotateHours, setRotateHours] = useState('168');
 
   const form = useForm<LocationFormValues>({
     resolver: zodResolver(locationFormSchema),
@@ -370,6 +377,12 @@ export function OwnerLocationDetailsPage() {
     queryKey: ['owner-location', locationId, accessToken],
     enabled: Boolean(accessToken && locationId),
     queryFn: () => getOwnedLocation(accessToken!, locationId),
+  });
+
+  const verificationSettingsQuery = useQuery({
+    queryKey: ['owner-location-verification-settings', locationId, accessToken],
+    enabled: Boolean(accessToken && locationId),
+    queryFn: () => getOwnerVerificationSettings(accessToken!, locationId),
   });
 
   useEffect(() => {
@@ -442,6 +455,34 @@ export function OwnerLocationDetailsPage() {
     },
     onError: (error) => {
       toast.error(formatApiError(error, 'Failed to delete media.'));
+    },
+  });
+
+  const updatePinModeMutation = useMutation({
+    mutationFn: (pinModeEnabled: boolean) =>
+      updateOwnerVerificationSettings(accessToken!, locationId, { pinModeEnabled }),
+    onSuccess: () => {
+      toast.success('Verification settings updated');
+      void verificationSettingsQuery.refetch();
+    },
+    onError: (error) => {
+      toast.error(formatApiError(error, 'Failed to update verification settings.'));
+    },
+  });
+
+  const rotatePinMutation = useMutation({
+    mutationFn: () =>
+      rotateOwnerPin(accessToken!, locationId, {
+        pin: customPin.trim() ? customPin.trim() : undefined,
+        rotateInHours: Number(rotateHours) || 168,
+      }),
+    onSuccess: (payload) => {
+      toast.success(`PIN rotated. Current PIN: ${payload.pin}`);
+      setCustomPin('');
+      void verificationSettingsQuery.refetch();
+    },
+    onError: (error) => {
+      toast.error(formatApiError(error, 'Failed to rotate PIN.'));
     },
   });
 
@@ -643,6 +684,78 @@ export function OwnerLocationDetailsPage() {
               </div>
             )}
           </div>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Verification PIN settings</CardTitle>
+          <CardDescription>
+            Configure optional PIN fallback for users who cannot pass GPS proximity checks.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          {verificationSettingsQuery.isLoading ? <Skeleton className="h-24 w-full" /> : null}
+          {verificationSettingsQuery.isError ? (
+            <ErrorState
+              description={formatApiError(
+                verificationSettingsQuery.error,
+                'Unable to load verification settings.',
+              )}
+              onRetry={() => void verificationSettingsQuery.refetch()}
+            />
+          ) : null}
+
+          {verificationSettingsQuery.data ? (
+            <>
+              <div className="flex flex-wrap items-center gap-2">
+                <Badge variant={verificationSettingsQuery.data.pinModeEnabled ? 'default' : 'outline'}>
+                  {verificationSettingsQuery.data.pinModeEnabled ? 'PIN mode enabled' : 'PIN mode disabled'}
+                </Badge>
+                <Badge variant="outline">
+                  {verificationSettingsQuery.data.hasPin ? 'PIN configured' : 'No PIN configured'}
+                </Badge>
+                {verificationSettingsQuery.data.pinRotatesAt ? (
+                  <Badge variant="outline">
+                    Rotates at {new Date(verificationSettingsQuery.data.pinRotatesAt).toLocaleString()}
+                  </Badge>
+                ) : null}
+              </div>
+
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  variant={verificationSettingsQuery.data.pinModeEnabled ? 'outline' : 'default'}
+                  onClick={() => updatePinModeMutation.mutate(!verificationSettingsQuery.data.pinModeEnabled)}
+                  disabled={updatePinModeMutation.isPending}
+                >
+                  {updatePinModeMutation.isPending
+                    ? 'Updating...'
+                    : verificationSettingsQuery.data.pinModeEnabled
+                      ? 'Disable PIN mode'
+                      : 'Enable PIN mode'}
+                </Button>
+              </div>
+
+              <div className="grid gap-3 md:grid-cols-[1fr_150px_auto]">
+                <Input
+                  value={customPin}
+                  onChange={(event) => setCustomPin(event.target.value)}
+                  placeholder="Custom PIN (digits only, optional)"
+                />
+                <Input
+                  type="number"
+                  min={1}
+                  max={720}
+                  value={rotateHours}
+                  onChange={(event) => setRotateHours(event.target.value)}
+                  placeholder="Rotate hours"
+                />
+                <Button onClick={() => rotatePinMutation.mutate()} disabled={rotatePinMutation.isPending}>
+                  {rotatePinMutation.isPending ? 'Rotating PIN...' : 'Rotate PIN'}
+                </Button>
+              </div>
+            </>
+          ) : null}
         </CardContent>
       </Card>
 

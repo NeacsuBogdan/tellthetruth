@@ -32,6 +32,11 @@ const OwnerLocationDetailsPage = lazy(async () => {
   return { default: module.OwnerLocationDetailsPage };
 });
 
+const VerificationPage = lazy(async () => {
+  const module = await import('@/pages/verification-page');
+  return { default: module.VerificationPage };
+});
+
 function RouteLoading() {
   return (
     <div className="space-y-3">
@@ -57,6 +62,14 @@ const router = createBrowserRouter([
       {
         path: 'locations/:publicId',
         element: <LocationDetailsPage />,
+      },
+      {
+        path: 'locations/:publicId/verify',
+        element: (
+          <Suspense fallback={<RouteLoading />}>
+            <VerificationPage />
+          </Suspense>
+        ),
       },
       {
         path: 'recommendations',
