@@ -1,0 +1,50 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  USER
+  OWNER
+  ADMIN
+}
+
+enum LocationStatus {
+  PENDING
+  ACTIVE
+  HIDDEN
+}
+
+model User {
+  id           String     @id @default(cuid())
+  email        String     @unique
+  passwordHash String     @map("password_hash")
+  role         UserRole   @default(USER)
+  createdAt    DateTime   @default(now()) @map("created_at")
+  locations    Location[]
+
+  @@map("users")
+}
+
+model Location {
+  id          String         @id @default(cuid())
+  publicId    String         @unique @map("public_id")
+  name        String
+  description String?
+  addressText String         @map("address_text")
+  lat         Decimal        @db.Decimal(9, 6)
+  lng         Decimal        @db.Decimal(9, 6)
+  category    String
+  tags        String[]
+  status      LocationStatus @default(PENDING)
+  createdAt   DateTime       @default(now()) @map("created_at")
+  ownerUserId String?        @map("owner_user_id")
+  owner       User?          @relation(fields: [ownerUserId], references: [id])
+
+  @@index([publicId], map: "locations_public_id_idx")
+  @@map("locations")
+}
