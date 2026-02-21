@@ -1,25 +1,44 @@
+import { useState } from 'react';
 import { Link, NavLink } from 'react-router-dom';
-import { ShieldCheck, Sparkles } from 'lucide-react';
-import { useAuthStore, type AppRole } from '@/store/auth-store';
+import { LogOut, ShieldCheck, UserCircle } from 'lucide-react';
+import { logout } from '@/api/auth-service';
+import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
+import { useAuthStore } from '@/store/auth-store';
 
-const navItems = [
+const baseNavItems = [
   { to: '/', label: 'Home' },
   { to: '/locations', label: 'Locations' },
   { to: '/recommendations', label: 'Recommendations' },
 ];
 
-const roleOptions: AppRole[] = ['GUEST', 'USER', 'OWNER', 'ADMIN'];
-
 export function MainHeader() {
-  const { role, isAuthenticated, signInAs, signOut } = useAuthStore();
+  const user = useAuthStore((state) => state.user);
+  const refreshToken = useAuthStore((state) => state.refreshToken);
+  const clearSession = useAuthStore((state) => state.clearSession);
+  const [isLoggingOut, setIsLoggingOut] = useState(false);
 
-  const handleRoleChange = (nextRole: AppRole) => {
-    if (nextRole === 'GUEST') {
-      signOut();
-      return;
+  const navItems = [...baseNavItems];
+  if (user?.role === 'OWNER' || user?.role === 'ADMIN') {
+    navItems.push({ to: '/owner', label: 'Owner' });
+  }
+  if (user?.role === 'ADMIN') {
+    navItems.push({ to: '/admin', label: 'Admin' });
+  }
+
+  const handleLogout = async () => {
+    setIsLoggingOut(true);
+
+    if (refreshToken) {
+      try {
+        await logout({ refreshToken });
+      } catch {
+        // Local session is cleared even if backend logout fails.
+      }
     }
-    signInAs(nextRole);
+
+    clearSession();
+    setIsLoggingOut(false);
   };
 
   return (
@@ -51,30 +70,33 @@ export function MainHeader() {
         </div>
 
         <div className="flex items-center gap-2">
-          <div className="hidden items-center gap-2 rounded-md border border-border bg-card px-2 py-1 md:flex">
-            <Sparkles className="h-4 w-4 text-primary" />
-            <label className="text-xs text-muted-foreground" htmlFor="role-switcher">
-              Demo role
-            </label>
-            <select
-              id="role-switcher"
-              className="rounded border border-border bg-background px-2 py-1 text-xs"
-              value={role}
-              onChange={(event) => handleRoleChange(event.target.value as AppRole)}
-            >
-              {roleOptions.map((option) => (
-                <option key={option} value={option}>
-                  {option}
-                </option>
-              ))}
-            </select>
-          </div>
-          <Link
-            to={isAuthenticated ? '/auth/login' : '/auth/register'}
-            className="rounded-md border border-border px-3 py-2 text-sm transition-colors duration-150 hover:bg-muted"
-          >
-            {isAuthenticated ? 'Switch account' : 'Get started'}
-          </Link>
+          {user ? (
+            <>
+              <div className="hidden items-center gap-2 rounded-md border border-border bg-card px-3 py-2 md:flex">
+                <UserCircle className="h-4 w-4 text-primary" />
+                <p className="text-xs text-muted-foreground">{user.email}</p>
+                <span className="rounded bg-muted px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide">
+                  {user.role}
+                </span>
+              </div>
+              <Button variant="outline" size="sm" onClick={() => void handleLogout()} disabled={isLoggingOut}>
+                <LogOut className="h-4 w-4" />
+                {isLoggingOut ? 'Signing out...' : 'Logout'}
+              </Button>
+            </>
+          ) : (
+            <>
+              <Link
+                to="/auth/login"
+                className="rounded-md border border-border px-3 py-2 text-sm transition-colors duration-150 hover:bg-muted"
+              >
+                Login
+              </Link>
+              <Button asChild size="sm">
+                <Link to="/auth/register">Register</Link>
+              </Button>
+            </>
+          )}
         </div>
       </div>
     </header>

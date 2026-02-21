@@ -1,10 +1,10 @@
 import { QueryClientProvider } from '@tanstack/react-query';
 import { RouterProvider, createBrowserRouter } from 'react-router-dom';
 import { Toaster } from 'sonner';
+import { ProtectedRoute } from '@/components/auth/protected-route';
 import { AdminLayout } from '@/components/layout/admin-layout';
 import { OwnerLayout } from '@/components/layout/owner-layout';
 import { PublicLayout } from '@/components/layout/public-layout';
-import { RoleLayout } from '@/components/layout/role-layout';
 import { queryClient } from '@/lib/query-client';
 import { AdminModerationPage, AdminOverviewPage } from '@/pages/admin-pages';
 import { HomePage } from '@/pages/home-page';
@@ -47,7 +47,7 @@ const router = createBrowserRouter([
       },
       {
         path: 'owner',
-        element: <RoleLayout allowedRoles={['OWNER', 'ADMIN']} areaName="Owner area" />,
+        element: <ProtectedRoute allowedRoles={['OWNER', 'ADMIN']} />,
         children: [
           {
             element: <OwnerLayout />,
@@ -70,7 +70,7 @@ const router = createBrowserRouter([
       },
       {
         path: 'admin',
-        element: <RoleLayout allowedRoles={['ADMIN']} areaName="Admin area" />,
+        element: <ProtectedRoute allowedRoles={['ADMIN']} />,
         children: [
           {
             element: <AdminLayout />,

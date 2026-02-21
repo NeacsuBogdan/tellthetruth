@@ -4,8 +4,9 @@ React + Vite + TypeScript frontend scaffold with:
 
 - Tailwind + shadcn-style UI primitives
 - TanStack Query setup
-- Zustand demo auth-role store
-- Public/Owner/Admin route layouts with gated placeholders
+- Zustand auth session store
+- API-backed login/register flows
+- Protected routes for Owner/Admin areas
 - Location list and details skeleton flows
 - Leaflet map pin and Open in Maps action
 
