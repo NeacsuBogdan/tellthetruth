@@ -8,7 +8,10 @@
     "preview": "vite preview",
     "lint": "eslint \"src/**/*.{ts,tsx}\" \"vite.config.ts\" \"tailwind.config.ts\"",
     "typecheck": "tsc -p tsconfig.app.json --noEmit && tsc -p tsconfig.node.json --noEmit",
-    "test": "node -e \"console.log('Web tests are introduced in later stages')\""
+    "test": "node -e \"console.log('Web unit tests are pending; e2e coverage is in Playwright')\"",
+    "e2e": "playwright test",
+    "e2e:ui": "playwright test --ui",
+    "e2e:install": "playwright install"
   },
   "dependencies": {
     "@fontsource/inter": "^5.2.5",
@@ -30,6 +33,7 @@
     "zustand": "^5.0.8"
   },
   "devDependencies": {
+    "@playwright/test": "^1.58.2",
     "@types/leaflet": "^1.9.21",
     "@types/node": "^24.4.0",
     "@types/react": "^19.1.12",

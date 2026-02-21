@@ -6,6 +6,8 @@ dist/
 build/
 coverage/
 .turbo/
+playwright-report/
+test-results/
 
 # Env files
 .env
