@@ -1,11 +1,11 @@
-import { zodResolver } from '@hookform/resolvers/zod';
+﻿import { zodResolver } from '@hookform/resolvers/zod';
 import {
   keepPreviousData,
   useMutation,
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query';
-import { MessageSquareText } from 'lucide-react';
+import { Flag, MessageSquareText } from 'lucide-react';
 import { Suspense, lazy, useEffect, useMemo, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { Link, useParams } from 'react-router-dom';
@@ -13,6 +13,7 @@ import { toast } from 'sonner';
 import { z } from 'zod';
 import { ApiError } from '@/api/client';
 import { getLocationDetails } from '@/api/location-service';
+import { createReport } from '@/api/moderation-service';
 import { createReview, listLocationReviews } from '@/api/review-service';
 import { EmptyState } from '@/components/common/empty-state';
 import { ErrorState } from '@/components/common/error-state';
@@ -93,10 +94,24 @@ function ReviewsListSkeleton() {
   );
 }
 
+const validateReportReason = (reason: string): string | null => {
+  if (reason.trim().length < 12) {
+    return 'Please provide at least 12 characters explaining the report.';
+  }
+
+  return null;
+};
+
 export function LocationDetailsPage() {
   const params = useParams<{ publicId: string }>();
   const publicId = params.publicId ?? '';
   const [reviewsPage, setReviewsPage] = useState(1);
+  const [isLocationReportOpen, setIsLocationReportOpen] = useState(false);
+  const [locationReportReason, setLocationReportReason] = useState('');
+  const [locationReportError, setLocationReportError] = useState<string | null>(null);
+  const [activeReviewReportId, setActiveReviewReportId] = useState<string | null>(null);
+  const [reviewReportReason, setReviewReportReason] = useState('');
+  const [reviewReportError, setReviewReportError] = useState<string | null>(null);
 
   const accessToken = useAuthStore((state) => state.accessToken);
   const queryClient = useQueryClient();
@@ -205,9 +220,82 @@ export function LocationDetailsPage() {
     },
   });
 
+  const reportMutation = useMutation({
+    mutationFn: async (payload: { targetType: 'LOCATION' | 'REVIEW'; targetId: string; reason: string }) => {
+      if (!accessToken) {
+        throw new Error('Login is required to submit reports.');
+      }
+
+      return createReport(accessToken, payload);
+    },
+    onSuccess: async (response) => {
+      toast.success(
+        response.autoHidden
+          ? 'Report submitted. Target auto-hidden after threshold.'
+          : 'Report submitted. Moderation team has been notified.',
+      );
+
+      setIsLocationReportOpen(false);
+      setLocationReportReason('');
+      setLocationReportError(null);
+      setActiveReviewReportId(null);
+      setReviewReportReason('');
+      setReviewReportError(null);
+
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['location-details', publicId] }),
+        queryClient.invalidateQueries({ queryKey: ['location-reviews', publicId] }),
+        queryClient.invalidateQueries({ queryKey: ['admin-overview'] }),
+      ]);
+    },
+    onError: (error) => {
+      const message =
+        error instanceof ApiError
+          ? error.message
+          : error instanceof Error
+            ? error.message
+            : 'Unable to submit report right now.';
+      toast.error(message);
+    },
+  });
+
   const onSubmitReview = reviewForm.handleSubmit(async (values) => {
     await submitReviewMutation.mutateAsync(values);
   });
+
+  const submitLocationReport = async () => {
+    if (!detailsQuery.data) {
+      return;
+    }
+
+    const reasonError = validateReportReason(locationReportReason);
+    if (reasonError) {
+      setLocationReportError(reasonError);
+      return;
+    }
+
+    setLocationReportError(null);
+    await reportMutation.mutateAsync({
+      targetType: 'LOCATION',
+      targetId: detailsQuery.data.id,
+      reason: locationReportReason.trim(),
+    });
+  };
+
+  const submitReviewReport = async (reviewId: string) => {
+    const reasonError = validateReportReason(reviewReportReason);
+    if (reasonError) {
+      setReviewReportError(reasonError);
+      return;
+    }
+
+    setReviewReportError(null);
+    await reportMutation.mutateAsync({
+      targetType: 'REVIEW',
+      targetId: reviewId,
+      reason: reviewReportReason.trim(),
+    });
+  };
 
   const summary = reviewsQuery.data?.summary
     ? reviewsQuery.data.summary
@@ -294,9 +382,63 @@ export function LocationDetailsPage() {
                   Average {summary.averageRating.toFixed(1)} from {summary.reviewCount} verified reviews.
                 </p>
               </div>
-              <Button variant="outline" asChild>
-                <Link to={`/locations/${detailsQuery.data.publicId}/verify`}>Start verification flow</Link>
-              </Button>
+              <div className="flex flex-wrap gap-2">
+                <Button variant="outline" asChild>
+                  <Link to={`/locations/${detailsQuery.data.publicId}/verify`}>Start verification flow</Link>
+                </Button>
+                <Button
+                  variant="ghost"
+                  type="button"
+                  onClick={() => {
+                    if (!accessToken) {
+                      toast.error('Login is required to report content.');
+                      return;
+                    }
+                    setIsLocationReportOpen((value) => !value);
+                    setLocationReportError(null);
+                  }}
+                >
+                  <Flag className="h-4 w-4" />
+                  Report location
+                </Button>
+              </div>
+
+              {isLocationReportOpen ? (
+                <div className="space-y-2 rounded-md border border-border bg-muted/20 p-3">
+                  <label htmlFor="report-location-reason" className="text-sm font-medium">
+                    Report reason
+                  </label>
+                  <Textarea
+                    id="report-location-reason"
+                    value={locationReportReason}
+                    onChange={(event) => setLocationReportReason(event.target.value)}
+                    placeholder="Describe why this location should be reviewed by moderation."
+                    className="min-h-24"
+                  />
+                  {locationReportError ? <p className="text-sm text-red-600">{locationReportError}</p> : null}
+                  <div className="flex flex-wrap gap-2">
+                    <Button
+                      type="button"
+                      disabled={reportMutation.isPending}
+                      onClick={() => void submitLocationReport()}
+                    >
+                      {reportMutation.isPending ? 'Submitting report...' : 'Submit location report'}
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      disabled={reportMutation.isPending}
+                      onClick={() => {
+                        setIsLocationReportOpen(false);
+                        setLocationReportReason('');
+                        setLocationReportError(null);
+                      }}
+                    >
+                      Cancel
+                    </Button>
+                  </div>
+                </div>
+              ) : null}
             </CardContent>
           </Card>
 
@@ -390,7 +532,7 @@ export function LocationDetailsPage() {
                         {...reviewForm.register('comment')}
                       />
                       <p className="text-xs text-muted-foreground">
-                        {commentCharacters} / 800 chars � {commentWords} words
+                        {commentCharacters} / 800 chars • {commentWords} words
                       </p>
                       {reviewForm.formState.errors.comment ? (
                         <p className="text-sm text-red-600">{reviewForm.formState.errors.comment.message}</p>
@@ -470,6 +612,71 @@ export function LocationDetailsPage() {
                             ))}
                           </div>
                         ) : null}
+
+                        <div className="flex justify-end">
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => {
+                              if (!accessToken) {
+                                toast.error('Login is required to report content.');
+                                return;
+                              }
+
+                              if (activeReviewReportId === review.id) {
+                                setActiveReviewReportId(null);
+                                setReviewReportReason('');
+                                setReviewReportError(null);
+                                return;
+                              }
+
+                              setActiveReviewReportId(review.id);
+                              setReviewReportReason('');
+                              setReviewReportError(null);
+                            }}
+                          >
+                            <Flag className="h-4 w-4" />
+                            Report review
+                          </Button>
+                        </div>
+
+                        {activeReviewReportId === review.id ? (
+                          <div className="space-y-2 rounded-md border border-border bg-muted/20 p-3">
+                            <label htmlFor={`report-review-${review.id}`} className="text-sm font-medium">
+                              Report reason
+                            </label>
+                            <Textarea
+                              id={`report-review-${review.id}`}
+                              value={reviewReportReason}
+                              onChange={(event) => setReviewReportReason(event.target.value)}
+                              placeholder="Describe why this review should be moderated."
+                              className="min-h-24"
+                            />
+                            {reviewReportError ? <p className="text-sm text-red-600">{reviewReportError}</p> : null}
+                            <div className="flex flex-wrap gap-2">
+                              <Button
+                                type="button"
+                                disabled={reportMutation.isPending}
+                                onClick={() => void submitReviewReport(review.id)}
+                              >
+                                {reportMutation.isPending ? 'Submitting report...' : 'Submit review report'}
+                              </Button>
+                              <Button
+                                type="button"
+                                variant="outline"
+                                disabled={reportMutation.isPending}
+                                onClick={() => {
+                                  setActiveReviewReportId(null);
+                                  setReviewReportReason('');
+                                  setReviewReportError(null);
+                                }}
+                              >
+                                Cancel
+                              </Button>
+                            </div>
+                          </div>
+                        ) : null}
                       </article>
                     ))}
                   </div>
@@ -498,3 +705,4 @@ export function LocationDetailsPage() {
     </div>
   );
 }
+

@@ -1,5 +1,7 @@
 export type LocationStatus = 'PENDING' | 'ACTIVE' | 'HIDDEN';
 export type MediaKind = 'COVER' | 'GALLERY';
+export type ReportTargetType = 'LOCATION' | 'REVIEW';
+export type ReviewVisibilityStatus = 'VISIBLE' | 'HIDDEN';
 
 export interface LocationMedia {
   id: string;
@@ -61,6 +63,53 @@ export interface CreateReviewResponse {
   review: LocationReview;
   locationId: string;
   locationPublicId: string;
+}
+
+export interface CreateReportInput {
+  targetType: ReportTargetType;
+  targetId: string;
+  reason: string;
+}
+
+export interface CreateReportResponse {
+  id: string;
+  targetType: ReportTargetType;
+  targetId: string;
+  reportCount: number;
+  autoHidden: boolean;
+  createdAt: string;
+}
+
+export interface ModerationQueueItem {
+  targetType: ReportTargetType;
+  targetId: string;
+  reportCount: number;
+  lastReportedAt: string;
+  status: LocationStatus | ReviewVisibilityStatus | 'DELETED';
+  location: {
+    id: string;
+    publicId: string;
+    name: string;
+    addressText: string;
+    status: LocationStatus;
+  } | null;
+  review: {
+    id: string;
+    rating: number;
+    status: ReviewVisibilityStatus;
+    commentSnippet: string;
+    locationId: string;
+    locationPublicId: string;
+    locationName: string;
+  } | null;
+}
+
+export interface AdminOverview {
+  totalReportsLast7Days: number;
+  hiddenReviewsCount: number;
+  hiddenLocationsCount: number;
+  verifySuccessCount: number;
+  moderationQueueTargets: number;
 }
 
 export interface PaginatedResponse<TItem> {
