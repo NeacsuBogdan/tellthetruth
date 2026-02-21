@@ -78,6 +78,58 @@ flowchart LR
    pnpm docker:down
    ```
 
+## Seed Data
+
+Reset and seed deterministic demo data:
+
+```bash
+pnpm seed
+```
+
+Seed contents:
+
+- 5 demo locations (realistic NYC coordinates, categories, tags)
+- 2 owners, 1 admin, 10 users
+- verification settings per location (PIN enabled for some locations)
+- 30 interaction events per location (views/clicks/favorites)
+- 10 verified reviews created from used permit records
+- moderation reports for queue coverage
+
+Default seeded login credentials:
+
+- password (all seeded accounts): `DemoPass1234!`
+- admin: `admin@tellthetruth.demo`
+- owner: `owner.one@tellthetruth.demo`
+- owner: `owner.two@tellthetruth.demo`
+- users: `user01@tellthetruth.demo` ... `user10@tellthetruth.demo`
+
+## E2E Tests (Playwright)
+
+Install Playwright browsers once:
+
+```bash
+pnpm --filter @tellthetruth/web e2e:install
+```
+
+Run E2E suite:
+
+```bash
+pnpm e2e
+```
+
+Run in UI mode:
+
+```bash
+pnpm e2e:ui
+```
+
+Deterministic strategy:
+
+- Playwright global setup runs `docker compose up -d postgres ml api web`
+- applies schema via `prisma db push`
+- runs `pnpm seed` before each E2E run
+- geolocation is mocked in verify-flow E2E test
+
 ## Environment
 
 Copy `.env.example` to `.env` and adjust values as needed.
@@ -113,23 +165,38 @@ GitHub Actions (`.github/workflows/ci.yml`) runs:
 - ML smoke test
 - docker compose config validation
 
-## Screenshot Guidance
+## Portfolio Evidence
 
-Portfolio capture checklist (manual):
+Prepare environment:
 
-1. Start stack: `pnpm docker:up`
-2. Public:
+```bash
+pnpm docker:up
+pnpm seed
+```
+
+Optional quick page screenshots (public pages):
+
+```bash
+npx playwright screenshot http://localhost:5173/ artifacts/home.png
+npx playwright screenshot http://localhost:5173/locations artifacts/locations.png
+npx playwright screenshot http://localhost:5173/recommendations artifacts/recommendations.png
+npx playwright screenshot http://localhost:5173/auth/login artifacts/login.png
+```
+
+Recommended capture checklist:
+
+1. Public:
    - Home (`/`)
    - Locations list (`/locations`)
-   - Location details + verify entry (`/locations/:publicId`)
+   - Location details + verify wizard (`/locations/:publicId` + `/locations/:publicId/verify`)
    - Recommendations (`/recommendations`)
-3. Owner:
-   - Dashboard (`/owner`)
-   - Owner locations list (`/owner/locations`)
-   - Owner location details (`/owner/locations/:id`)
-4. Admin:
-   - Overview (`/admin`)
-   - Moderation queue (`/admin/moderation`)
+2. Owner (login as seeded owner):
+   - Owner dashboard (`/owner`)
+   - Owner locations (`/owner/locations`)
+   - Owner location details/media/settings (`/owner/locations/:id`)
+3. Admin (login as seeded admin):
+   - Admin overview (`/admin`)
+   - Moderation queue with actions (`/admin/moderation`)
 
 ## Branching
 
