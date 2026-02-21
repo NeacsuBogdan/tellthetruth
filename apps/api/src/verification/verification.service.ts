@@ -9,6 +9,7 @@ import { LocationStatus, ReviewPermitMethod } from '@prisma/client';
 import * as argon2 from 'argon2';
 import type { JwtAccessPayload } from '../auth/auth.types';
 import { parseEnvironment } from '../config/env.schema';
+import { EventsService } from '../events/events.service';
 import { PrismaService } from '../prisma/prisma.service';
 import type {
   CreateChallengeInput,
@@ -44,7 +45,10 @@ export interface PermitResponse {
 export class VerificationService {
   private readonly env = parseEnvironment(process.env);
 
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly eventsService: EventsService,
+  ) {}
 
   async createChallenge(_user: JwtAccessPayload, input: CreateChallengeInput): Promise<ChallengeResponse> {
     const location = await this.prisma.location.findFirst({
@@ -166,6 +170,17 @@ export class VerificationService {
     await this.prisma.verificationChallenge.delete({
       where: {
         id: challenge.id,
+      },
+    });
+
+    await this.eventsService.recordSystemEvent({
+      eventType: 'VERIFY_SUCCESS',
+      userId: user.sub,
+      locationId: challenge.locationId,
+      dedupeKey: `verify:${permit.id}`,
+      metadata: {
+        method: method === ReviewPermitMethod.GPS ? 'GPS' : 'GPS+PIN',
+        source: 'server',
       },
     });
 

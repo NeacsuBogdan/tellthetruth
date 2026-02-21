@@ -1,7 +1,9 @@
 import { Module } from '@nestjs/common';
 import { APP_GUARD } from '@nestjs/core';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
+import { AnalyticsModule } from './analytics/analytics.module';
 import { AuthModule } from './auth/auth.module';
+import { EventsModule } from './events/events.module';
 import { HealthModule } from './health/health.module';
 import { LocationsModule } from './locations/locations.module';
 import { ModerationModule } from './moderation/moderation.module';
@@ -22,6 +24,8 @@ import { VerificationModule } from './verification/verification.module';
     ]),
     HealthModule,
     AuthModule,
+    EventsModule,
+    AnalyticsModule,
     UsersModule,
     LocationsModule,
     ModerationModule,

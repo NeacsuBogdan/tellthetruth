@@ -41,6 +41,17 @@ interface MockReview {
   status: ReviewStatus;
 }
 
+interface MockEvent {
+  id: string;
+  userId: string | null;
+  sessionId: string | null;
+  eventType: 'VIEW_LOCATION' | 'CLICK_LOCATION' | 'FAVORITE_ADD' | 'FAVORITE_REMOVE' | 'REVIEW_SUBMIT' | 'VERIFY_SUCCESS';
+  locationId: string;
+  dedupeKey: string | null;
+  metadata: Record<string, unknown> | null;
+  createdAt: Date;
+}
+
 const createValidComment = () =>
   'The coffee quality was consistent, staff were attentive, tables stayed clean, and the noise level remained comfortable for a long remote-work session with two colleagues.';
 
@@ -50,6 +61,7 @@ const createPrismaMock = () => {
   const locations: MockLocation[] = [];
   const reviewPermits: MockReviewPermit[] = [];
   const reviews: MockReview[] = [];
+  const events: MockEvent[] = [];
 
   const prismaMock = {
     $transaction: jest.fn(async (operations: Promise<unknown>[]) => Promise.all(operations)),
@@ -266,6 +278,71 @@ const createPrismaMock = () => {
       ),
       groupBy: jest.fn(async () => []),
     },
+    event: {
+      create: jest.fn(
+        async ({
+          data,
+        }: {
+          data: {
+            userId?: string | null;
+            sessionId?: string | null;
+            eventType: MockEvent['eventType'];
+            locationId: string;
+            dedupeKey?: string | null;
+            metadata?: Record<string, unknown>;
+          };
+        }) => {
+          const event: MockEvent = {
+            id: `event_${events.length + 1}`,
+            userId: data.userId ?? null,
+            sessionId: data.sessionId ?? null,
+            eventType: data.eventType,
+            locationId: data.locationId,
+            dedupeKey: data.dedupeKey ?? null,
+            metadata: data.metadata ?? null,
+            createdAt: new Date(),
+          };
+
+          events.push(event);
+          return event;
+        },
+      ),
+      upsert: jest.fn(
+        async ({
+          where,
+          create,
+        }: {
+          where: { dedupeKey: string };
+          update: Record<string, never>;
+          create: {
+            userId?: string | null;
+            sessionId?: string | null;
+            eventType: MockEvent['eventType'];
+            locationId: string;
+            dedupeKey?: string | null;
+            metadata?: Record<string, unknown>;
+          };
+        }) => {
+          const existing = events.find((item) => item.dedupeKey === where.dedupeKey);
+          if (existing) {
+            return existing;
+          }
+
+          const event: MockEvent = {
+            id: `event_${events.length + 1}`,
+            userId: create.userId ?? null,
+            sessionId: create.sessionId ?? null,
+            eventType: create.eventType,
+            locationId: create.locationId,
+            dedupeKey: create.dedupeKey ?? null,
+            metadata: create.metadata ?? null,
+            createdAt: new Date(),
+          };
+          events.push(event);
+          return event;
+        },
+      ),
+    },
   };
 
   return {
@@ -275,6 +352,7 @@ const createPrismaMock = () => {
       locations,
       reviewPermits,
       reviews,
+      events,
     },
   };
 };

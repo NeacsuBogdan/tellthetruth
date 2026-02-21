@@ -46,6 +46,15 @@ enum ModerationActionType {
   ADMIN_DELETE
 }
 
+enum EventType {
+  VIEW_LOCATION
+  CLICK_LOCATION
+  FAVORITE_ADD
+  FAVORITE_REMOVE
+  REVIEW_SUBMIT
+  VERIFY_SUCCESS
+}
+
 model User {
   id            String         @id @default(cuid())
   email         String         @unique
@@ -58,6 +67,7 @@ model User {
   reviews       Review[]
   reports       Report[]
   moderationActions ModerationAuditLog[] @relation("ModerationActor")
+  events        Event[]
 
   @@map("users")
 }
@@ -81,6 +91,7 @@ model Location {
   verificationChallenges VerificationChallenge[]
   reviewPermits          ReviewPermit[]
   reviews                Review[]
+  events                 Event[]
 
   @@index([publicId], map: "locations_public_id_idx")
   @@map("locations")
@@ -192,4 +203,21 @@ model ModerationAuditLog {
 
   @@index([targetType, targetId, createdAt], map: "moderation_audit_target_type_target_id_created_at_idx")
   @@map("moderation_audit_logs")
+}
+
+model Event {
+  id        String    @id @default(cuid())
+  userId    String?   @map("user_id")
+  sessionId String?   @map("session_id")
+  eventType EventType @map("event_type")
+  locationId String   @map("location_id")
+  dedupeKey String?   @unique @map("dedupe_key")
+  metadata  Json?
+  createdAt DateTime  @default(now()) @map("created_at")
+  user      User?     @relation(fields: [userId], references: [id], onDelete: SetNull)
+  location  Location  @relation(fields: [locationId], references: [id], onDelete: Cascade)
+
+  @@index([locationId, createdAt], map: "events_location_id_created_at_idx")
+  @@index([eventType, createdAt], map: "events_event_type_created_at_idx")
+  @@map("events")
 }

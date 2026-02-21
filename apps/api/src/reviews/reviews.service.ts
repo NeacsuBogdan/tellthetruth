@@ -7,6 +7,7 @@ import {
 } from '@nestjs/common';
 import { LocationStatus, ReviewStatus, type Review, type User } from '@prisma/client';
 import type { JwtAccessPayload } from '../auth/auth.types';
+import { EventsService } from '../events/events.service';
 import { PrismaService } from '../prisma/prisma.service';
 import type { CreateReviewInput, ListLocationReviewsQuery } from './reviews.schemas';
 
@@ -47,7 +48,10 @@ export interface PaginatedReviewsResponse {
 
 @Injectable()
 export class ReviewsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly eventsService: EventsService,
+  ) {}
 
   async createReview(user: JwtAccessPayload, input: CreateReviewInput): Promise<CreateReviewResponse> {
     const permit = await this.prisma.reviewPermit.findUnique({
@@ -131,6 +135,17 @@ export class ReviewsService {
             id: true,
           },
         },
+      },
+    });
+
+    await this.eventsService.recordSystemEvent({
+      eventType: 'REVIEW_SUBMIT',
+      userId: user.sub,
+      locationId: permit.locationId,
+      dedupeKey: `review:${created.id}`,
+      metadata: {
+        rating: created.rating,
+        source: 'server',
       },
     });
 
