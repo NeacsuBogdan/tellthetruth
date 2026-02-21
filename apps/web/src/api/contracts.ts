@@ -180,6 +180,22 @@ export interface PaginatedResponse<TItem> {
   total: number;
 }
 
+export interface RecommendationsRequestInput {
+  lat: number;
+  lng: number;
+  sessionId?: string;
+  limit?: number;
+  category?: string;
+  tags?: string[];
+}
+
+export interface RecommendationsResponse {
+  items: LocationSummary[];
+  source: 'ml' | 'fallback';
+  modelVersion: string | null;
+  fallbackReason: string | null;
+}
+
 export interface ListLocationsInput {
   page: number;
   pageSize: number;

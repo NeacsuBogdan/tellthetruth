@@ -1,6 +1,8 @@
 import { useQuery } from '@tanstack/react-query';
 import { ArrowRight, Sparkles } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { getAnalyticsSessionId } from '@/api/events-service';
 import { listRecommendations } from '@/api/location-service';
 import { EmptyState } from '@/components/common/empty-state';
 import { ErrorState } from '@/components/common/error-state';
@@ -8,11 +10,56 @@ import { LocationListSkeleton } from '@/components/common/location-list-skeleton
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { useAuthStore } from '@/store/auth-store';
+
+const DEFAULT_DISCOVERY_COORDINATES = {
+  lat: 40.7128,
+  lng: -74.006,
+};
 
 export function HomePage() {
+  const accessToken = useAuthStore((state) => state.accessToken);
+  const analyticsSessionId = useMemo(() => getAnalyticsSessionId(), []);
+  const [coordinates, setCoordinates] = useState(DEFAULT_DISCOVERY_COORDINATES);
+
+  useEffect(() => {
+    if (!navigator.geolocation) {
+      return;
+    }
+
+    navigator.geolocation.getCurrentPosition(
+      (position) => {
+        setCoordinates({
+          lat: Number(position.coords.latitude.toFixed(6)),
+          lng: Number(position.coords.longitude.toFixed(6)),
+        });
+      },
+      () => undefined,
+      {
+        enableHighAccuracy: false,
+        timeout: 6_000,
+        maximumAge: 60_000,
+      },
+    );
+  }, []);
+
   const recommendationsQuery = useQuery({
-    queryKey: ['recommendations', 'home-preview'],
-    queryFn: listRecommendations,
+    queryKey: [
+      'recommendations',
+      'home-preview',
+      coordinates.lat,
+      coordinates.lng,
+      analyticsSessionId,
+      accessToken ?? 'anonymous',
+    ],
+    queryFn: () =>
+      listRecommendations({
+        accessToken,
+        sessionId: analyticsSessionId,
+        lat: coordinates.lat,
+        lng: coordinates.lng,
+        limit: 4,
+      }),
   });
 
   return (
@@ -41,7 +88,9 @@ export function HomePage() {
       <section className="space-y-4">
         <div>
           <h2 className="text-2xl font-semibold tracking-tight">Trending now</h2>
-          <p className="text-muted-foreground">This preview uses the recommendation layer scaffold.</p>
+          <p className="text-muted-foreground">
+            Personalized feed from ML inference, with fallback scoring for reliability.
+          </p>
         </div>
 
         {recommendationsQuery.isLoading ? <LocationListSkeleton count={4} /> : null}
@@ -56,7 +105,7 @@ export function HomePage() {
           />
         ) : null}
 
-        {recommendationsQuery.data && recommendationsQuery.data.length === 0 ? (
+        {recommendationsQuery.data && recommendationsQuery.data.items.length === 0 ? (
           <EmptyState
             title="No recommendations yet"
             description="Start exploring locations and verified reviews to improve your feed."
@@ -65,9 +114,9 @@ export function HomePage() {
           />
         ) : null}
 
-        {recommendationsQuery.data && recommendationsQuery.data.length > 0 ? (
+        {recommendationsQuery.data && recommendationsQuery.data.items.length > 0 ? (
           <div className="grid gap-4 sm:grid-cols-2">
-            {recommendationsQuery.data.map((item) => (
+            {recommendationsQuery.data.items.map((item) => (
               <Card key={item.id} className="animate-fade-up">
                 <CardHeader>
                   <CardTitle className="text-lg">{item.name}</CardTitle>

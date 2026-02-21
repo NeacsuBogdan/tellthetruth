@@ -6,6 +6,8 @@ import type {
   LocationSummary,
   MediaKind,
   PaginatedResponse,
+  RecommendationsRequestInput,
+  RecommendationsResponse,
   UpdateLocationInput,
 } from './contracts';
 
@@ -37,18 +39,25 @@ export const listLocations = (input: ListLocationsInput): Promise<PaginatedRespo
 export const getLocationDetails = (publicId: string): Promise<LocationDetails> =>
   apiRequest<LocationDetails>(`locations/${publicId}`);
 
-export const listRecommendations = async (): Promise<LocationSummary[]> => {
-  const response = await listLocations({
-    page: 1,
-    pageSize: 8,
-    category: 'all',
-  });
-  return response.items.slice(0, 4);
-};
-
 const authHeaders = (accessToken: string) => ({
   Authorization: `Bearer ${accessToken}`,
 });
+
+export const listRecommendations = (
+  input: RecommendationsRequestInput & { accessToken?: string | null },
+): Promise<RecommendationsResponse> =>
+  apiRequest<RecommendationsResponse>('recommendations', {
+    method: 'POST',
+    headers: input.accessToken ? authHeaders(input.accessToken) : undefined,
+    body: JSON.stringify({
+      lat: input.lat,
+      lng: input.lng,
+      sessionId: input.sessionId,
+      limit: input.limit,
+      category: input.category,
+      tags: input.tags,
+    }),
+  });
 
 export const listOwnedLocations = (
   accessToken: string,
