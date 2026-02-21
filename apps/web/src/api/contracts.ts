@@ -1,3 +1,13 @@
+export type LocationStatus = 'PENDING' | 'ACTIVE' | 'HIDDEN';
+export type MediaKind = 'COVER' | 'GALLERY';
+
+export interface LocationMedia {
+  id: string;
+  url: string;
+  kind: MediaKind;
+  createdAt: string;
+}
+
 export interface LocationSummary {
   id: string;
   publicId: string;
@@ -9,10 +19,16 @@ export interface LocationSummary {
   tags: string[];
   averageRating: number;
   reviewCount: number;
+  status: LocationStatus;
+  coverUrl: string | null;
 }
 
 export interface LocationDetails extends LocationSummary {
-  description: string;
+  description: string | null;
+  ownerUserId: string | null;
+  createdAt: string;
+  media: LocationMedia[];
+  galleryUrls: string[];
 }
 
 export interface PaginatedResponse<TItem> {
@@ -27,4 +43,25 @@ export interface ListLocationsInput {
   pageSize: number;
   search?: string;
   category?: string;
+}
+
+export interface CreateLocationInput {
+  name: string;
+  description?: string;
+  addressText: string;
+  lat: number;
+  lng: number;
+  category: string;
+  tags: string[];
+}
+
+export interface UpdateLocationInput {
+  name?: string;
+  description?: string;
+  addressText?: string;
+  lat?: number;
+  lng?: number;
+  category?: string;
+  tags?: string[];
+  status?: LocationStatus;
 }

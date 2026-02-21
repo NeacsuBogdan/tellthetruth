@@ -34,10 +34,11 @@ export async function apiRequest<TResponse>(
   path: string,
   { query, headers, ...init }: RequestOptions = {},
 ): Promise<TResponse> {
+  const isFormData = init.body instanceof FormData;
   const response = await fetch(createUrl(path, query), {
     ...init,
     headers: {
-      'Content-Type': 'application/json',
+      ...(isFormData ? {} : { 'Content-Type': 'application/json' }),
       ...headers,
     },
   });

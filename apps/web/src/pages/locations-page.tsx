@@ -42,8 +42,7 @@ export function LocationsPage() {
       <section className="space-y-2">
         <h1 className="text-3xl font-semibold tracking-tight">Locations</h1>
         <p className="text-muted-foreground">
-          Search trusted places with verified reviews only. Type <code>error</code> to preview error
-          state.
+          Search trusted places with verified reviews only.
         </p>
       </section>
 
@@ -108,6 +107,14 @@ export function LocationsPage() {
               const mapsUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${location.lat},${location.lng}`)}`;
               return (
                 <Card key={location.id} className="animate-fade-up">
+                  {location.coverUrl ? (
+                    <img
+                      src={location.coverUrl}
+                      alt={`${location.name} cover`}
+                      loading="lazy"
+                      className="h-44 w-full rounded-t-lg object-cover"
+                    />
+                  ) : null}
                   <CardHeader>
                     <CardTitle className="text-xl">{location.name}</CardTitle>
                     <CardDescription>{location.addressText}</CardDescription>

@@ -1,4 +1,5 @@
 import { QueryClientProvider } from '@tanstack/react-query';
+import { Suspense, lazy } from 'react';
 import { RouterProvider, createBrowserRouter } from 'react-router-dom';
 import { Toaster } from 'sonner';
 import { ProtectedRoute } from '@/components/auth/protected-route';
@@ -12,9 +13,33 @@ import { LocationDetailsPage } from '@/pages/location-details-page';
 import { LocationsPage } from '@/pages/locations-page';
 import { LoginPage } from '@/pages/login-page';
 import { NotFoundPage } from '@/pages/not-found-page';
-import { OwnerDashboardPage, OwnerLocationDetailsPage, OwnerLocationsPage } from '@/pages/owner-pages';
 import { RecommendationsPage } from '@/pages/recommendations-page';
 import { RegisterPage } from '@/pages/register-page';
+import { Skeleton } from '@/components/ui/skeleton';
+
+const OwnerDashboardPage = lazy(async () => {
+  const module = await import('@/pages/owner-pages');
+  return { default: module.OwnerDashboardPage };
+});
+
+const OwnerLocationsPage = lazy(async () => {
+  const module = await import('@/pages/owner-pages');
+  return { default: module.OwnerLocationsPage };
+});
+
+const OwnerLocationDetailsPage = lazy(async () => {
+  const module = await import('@/pages/owner-pages');
+  return { default: module.OwnerLocationDetailsPage };
+});
+
+function RouteLoading() {
+  return (
+    <div className="space-y-3">
+      <Skeleton className="h-10 w-48" />
+      <Skeleton className="h-48 w-full" />
+    </div>
+  );
+}
 
 const router = createBrowserRouter([
   {
@@ -54,15 +79,27 @@ const router = createBrowserRouter([
             children: [
               {
                 index: true,
-                element: <OwnerDashboardPage />,
+                element: (
+                  <Suspense fallback={<RouteLoading />}>
+                    <OwnerDashboardPage />
+                  </Suspense>
+                ),
               },
               {
                 path: 'locations',
-                element: <OwnerLocationsPage />,
+                element: (
+                  <Suspense fallback={<RouteLoading />}>
+                    <OwnerLocationsPage />
+                  </Suspense>
+                ),
               },
               {
                 path: 'locations/:id',
-                element: <OwnerLocationDetailsPage />,
+                element: (
+                  <Suspense fallback={<RouteLoading />}>
+                    <OwnerLocationDetailsPage />
+                  </Suspense>
+                ),
               },
             ],
           },

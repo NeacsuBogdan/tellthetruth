@@ -9,6 +9,7 @@ React + Vite + TypeScript frontend scaffold with:
 - Protected routes for Owner/Admin areas
 - Location list and details skeleton flows
 - Leaflet map pin and Open in Maps action
+- Owner create/edit location flow with pin-on-map and media upload
 
 ## Commands
 

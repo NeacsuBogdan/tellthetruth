@@ -64,15 +64,6 @@ export function LocationDetailsPage() {
         />
       ) : null}
 
-      {detailsQuery.data === null ? (
-        <EmptyState
-          title="Location not found"
-          description="This location is unavailable or has not been activated yet."
-          actionLabel="Explore all locations"
-          actionHref="/locations"
-        />
-      ) : null}
-
       {detailsQuery.data ? (
         <div className="space-y-4">
           <Card>
@@ -90,6 +81,31 @@ export function LocationDetailsPage() {
                   </Badge>
                 ))}
               </div>
+              {detailsQuery.data.coverUrl ? (
+                <img
+                  src={detailsQuery.data.coverUrl}
+                  alt={`${detailsQuery.data.name} cover`}
+                  loading="lazy"
+                  className="h-64 w-full rounded-md object-cover"
+                />
+              ) : (
+                <div className="rounded-md border border-dashed border-border p-5 text-sm text-muted-foreground">
+                  No cover image uploaded yet.
+                </div>
+              )}
+              {detailsQuery.data.galleryUrls.length > 0 ? (
+                <div className="grid gap-3 sm:grid-cols-2">
+                  {detailsQuery.data.galleryUrls.map((url) => (
+                    <img
+                      key={url}
+                      src={url}
+                      alt={`${detailsQuery.data.name} gallery`}
+                      loading="lazy"
+                      className="h-44 w-full rounded-md object-cover"
+                    />
+                  ))}
+                </div>
+              ) : null}
               <div className="rounded-md border border-border bg-muted/20 p-4 text-sm">
                 <p className="font-medium">Verified review summary</p>
                 <p className="mt-1 text-muted-foreground">
@@ -121,6 +137,15 @@ export function LocationDetailsPage() {
             </CardContent>
           </Card>
         </div>
+      ) : null}
+
+      {!detailsQuery.isLoading && !detailsQuery.isError && !detailsQuery.data ? (
+        <EmptyState
+          title="Location not found"
+          description="This location is unavailable or has not been activated yet."
+          actionLabel="Explore all locations"
+          actionHref="/locations"
+        />
       ) : null}
     </div>
   );
