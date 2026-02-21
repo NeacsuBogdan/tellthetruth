@@ -94,6 +94,8 @@ model Location {
   events                 Event[]
 
   @@index([publicId], map: "locations_public_id_idx")
+  @@index([status, createdAt], map: "locations_status_created_at_idx")
+  @@index([ownerUserId, createdAt], map: "locations_owner_user_id_created_at_idx")
   @@map("locations")
 }
 
@@ -174,6 +176,7 @@ model Review {
   user       User         @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([locationId, createdAt], map: "reviews_location_id_created_at_idx")
+  @@index([status, createdAt], map: "reviews_status_created_at_idx")
   @@map("reviews")
 }
 
@@ -219,5 +222,7 @@ model Event {
 
   @@index([locationId, createdAt], map: "events_location_id_created_at_idx")
   @@index([eventType, createdAt], map: "events_event_type_created_at_idx")
+  @@index([userId, createdAt], map: "events_user_id_created_at_idx")
+  @@index([sessionId, createdAt], map: "events_session_id_created_at_idx")
   @@map("events")
 }

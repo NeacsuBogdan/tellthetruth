@@ -186,9 +186,14 @@ export class ReviewsService {
     const [items, total, aggregate] = await this.prisma.$transaction([
       this.prisma.review.findMany({
         where,
-        orderBy: {
-          createdAt: 'desc',
-        },
+        orderBy: [
+          {
+            createdAt: 'desc',
+          },
+          {
+            id: 'desc',
+          },
+        ],
         skip,
         take: query.pageSize,
         include: {

@@ -153,9 +153,14 @@ export class LocationsService {
     const [items, total] = await this.prisma.$transaction([
       this.prisma.location.findMany({
         where,
-        orderBy: {
-          createdAt: 'desc',
-        },
+        orderBy: [
+          {
+            createdAt: 'desc',
+          },
+          {
+            id: 'desc',
+          },
+        ],
         skip,
         take: query.pageSize,
         include: locationInclude,
@@ -227,9 +232,14 @@ export class LocationsService {
     const [items, total] = await this.prisma.$transaction([
       this.prisma.location.findMany({
         where,
-        orderBy: {
-          createdAt: 'desc',
-        },
+        orderBy: [
+          {
+            createdAt: 'desc',
+          },
+          {
+            id: 'desc',
+          },
+        ],
         skip,
         take: query.pageSize,
         include: locationInclude,

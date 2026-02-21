@@ -20,7 +20,7 @@ export const createReviewSchema = z.object({
 });
 
 export const listLocationReviewsQuerySchema = z.object({
-  page: z.coerce.number().int().min(1).default(1),
+  page: z.coerce.number().int().min(1).max(200).default(1),
   pageSize: z.coerce.number().int().min(1).max(50).default(10),
 });
 

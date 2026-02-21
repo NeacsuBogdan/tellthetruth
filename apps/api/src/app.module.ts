@@ -3,6 +3,7 @@ import { APP_GUARD } from '@nestjs/core';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { AnalyticsModule } from './analytics/analytics.module';
 import { AuthModule } from './auth/auth.module';
+import { parseEnvironment } from './config/env.schema';
 import { EventsModule } from './events/events.module';
 import { HealthModule } from './health/health.module';
 import { LocationsModule } from './locations/locations.module';
@@ -16,13 +17,19 @@ import { VerificationModule } from './verification/verification.module';
 @Module({
   imports: [
     PrismaModule,
-    ThrottlerModule.forRoot([
-      {
-        name: 'default',
-        ttl: 60_000,
-        limit: 120,
+    ThrottlerModule.forRootAsync({
+      useFactory: () => {
+        const env = parseEnvironment(process.env);
+
+        return [
+          {
+            name: 'default',
+            ttl: env.THROTTLE_TTL_MS,
+            limit: env.THROTTLE_LIMIT,
+          },
+        ];
       },
-    ]),
+    }),
     HealthModule,
     AuthModule,
     EventsModule,
