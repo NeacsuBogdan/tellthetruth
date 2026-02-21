@@ -8,6 +8,7 @@ import { HealthModule } from './health/health.module';
 import { LocationsModule } from './locations/locations.module';
 import { ModerationModule } from './moderation/moderation.module';
 import { PrismaModule } from './prisma/prisma.module';
+import { RecommendationsModule } from './recommendations/recommendations.module';
 import { ReviewsModule } from './reviews/reviews.module';
 import { UsersModule } from './users/users.module';
 import { VerificationModule } from './verification/verification.module';
@@ -29,6 +30,7 @@ import { VerificationModule } from './verification/verification.module';
     UsersModule,
     LocationsModule,
     ModerationModule,
+    RecommendationsModule,
     VerificationModule,
     ReviewsModule,
   ],

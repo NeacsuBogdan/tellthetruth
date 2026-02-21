@@ -14,6 +14,9 @@ const envSchema = z.object({
   VERIFICATION_MAX_DISTANCE_METERS: z.coerce.number().min(20).max(2000).default(150),
   VERIFICATION_PIN_FALLBACK_MAX_DISTANCE_METERS: z.coerce.number().min(50).max(5000).default(1000),
   MODERATION_AUTO_HIDE_REPORTS_THRESHOLD: z.coerce.number().int().min(2).max(50).default(3),
+  ML_SERVICE_URL: z.string().url().default('http://localhost:8000'),
+  ML_REQUEST_TIMEOUT_MS: z.coerce.number().int().min(100).max(10_000).default(1200),
+  RECOMMENDATIONS_DEFAULT_LIMIT: z.coerce.number().int().min(1).max(50).default(12),
   UPLOADS_DIR: z.string().default('apps/api/uploads'),
 });
 
