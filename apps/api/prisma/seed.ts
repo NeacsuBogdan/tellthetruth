@@ -1,6 +1,7 @@
 import argon2 from 'argon2';
 import { execSync } from 'node:child_process';
-import path from 'node:path';
+import { mkdir, readdir, unlink, writeFile } from 'node:fs/promises';
+import path, { isAbsolute } from 'node:path';
 import {
   EventType,
   LocationStatus,
@@ -20,6 +21,31 @@ process.env.DATABASE_URL = DEFAULT_DATABASE_URL;
 const prisma = new PrismaClient();
 const DEMO_PASSWORD = process.env.SEED_DEMO_PASSWORD ?? 'DemoPass1234!';
 const apiRoot = path.resolve(__dirname, '..');
+const uploadsDir = (() => {
+  if (!process.env.UPLOADS_DIR) {
+    return path.resolve(apiRoot, 'uploads');
+  }
+
+  return isAbsolute(process.env.UPLOADS_DIR)
+    ? process.env.UPLOADS_DIR
+    : path.resolve(apiRoot, process.env.UPLOADS_DIR);
+})();
+
+interface SeedLocation {
+  id: string;
+  publicId: string;
+  name: string;
+  description: string;
+  addressText: string;
+  lat: number;
+  lng: number;
+  category: string;
+  tags: string[];
+  ownerUserId: string | null;
+  coverImage: string;
+  galleryImage: string;
+  palette: [string, string];
+}
 
 const USERS = [
   { id: 'usr_admin_1', email: 'admin@tellthetruth.demo', role: UserRole.ADMIN },
@@ -37,71 +63,86 @@ const USERS = [
   { id: 'usr_user_10', email: 'user10@tellthetruth.demo', role: UserRole.USER },
 ];
 
-const LOCATIONS = [
+const LOCATIONS: SeedLocation[] = [
   {
     id: 'loc_central_brew',
-    publicId: 'central-brew-nyc',
-    name: 'Central Brew NYC',
+    publicId: 'tomesti-corner-cafe-buc',
+    name: 'Tomesti Corner Cafe',
     description:
-      'Specialty coffee bar with quiet seating, fast Wi-Fi, and verified neighborhood reviews.',
-    addressText: '135 W 26th St, New York, NY',
-    lat: 40.744116,
-    lng: -73.993221,
+      'Neighborhood specialty coffee bar with quiet seating, stable Wi-Fi, and verified local reviews.',
+    addressText: 'Aleea Tomesti 10, Sector 4, Bucharest',
+    lat: 44.381873,
+    lng: 26.129939,
     category: 'Cafe',
     tags: ['coffee', 'wifi', 'pastries'],
     ownerUserId: 'usr_owner_1',
+    coverImage: 'seed-cover-tomesti-corner-cafe-buc.svg',
+    galleryImage: 'seed-gallery-tomesti-corner-cafe-buc.svg',
+    palette: ['#0f766e', '#14b8a6'],
   },
   {
     id: 'loc_harbor_bites',
-    publicId: 'harbor-bites-nyc',
-    name: 'Harbor Bites',
+    publicId: 'old-town-bistro-buc',
+    name: 'Old Town Bistro Bucharest',
     description:
-      'Casual waterfront restaurant focused on seasonal ingredients and quick lunch service.',
-    addressText: '90 South St, New York, NY',
-    lat: 40.707397,
-    lng: -74.003702,
+      'Casual bistro focused on seasonal dishes, fast lunch service, and reliable evening bookings.',
+    addressText: 'Strada Franceza 52, Bucharest',
+    lat: 44.43094,
+    lng: 26.10235,
     category: 'Restaurant',
-    tags: ['seafood', 'lunch', 'family'],
+    tags: ['bistro', 'lunch', 'family'],
     ownerUserId: 'usr_owner_1',
+    coverImage: 'seed-cover-old-town-bistro-buc.svg',
+    galleryImage: 'seed-gallery-old-town-bistro-buc.svg',
+    palette: ['#b45309', '#f59e0b'],
   },
   {
     id: 'loc_skyline_fitness',
-    publicId: 'skyline-fitness-bk',
-    name: 'Skyline Fitness Brooklyn',
+    publicId: 'skyline-fitness-tineretului',
+    name: 'Skyline Fitness Tineretului',
     description:
-      'Modern gym with strength zone, classes, and strong verified community feedback.',
-    addressText: '210 Flatbush Ave, Brooklyn, NY',
-    lat: 40.688654,
-    lng: -73.980519,
+      'Modern gym with strength area, guided classes, and consistent verified member feedback.',
+    addressText: 'Calea Vacaresti 201, Bucharest',
+    lat: 44.40864,
+    lng: 26.11637,
     category: 'Fitness',
     tags: ['gym', 'classes', 'coaching'],
     ownerUserId: 'usr_owner_2',
+    coverImage: 'seed-cover-skyline-fitness-tineretului.svg',
+    galleryImage: 'seed-gallery-skyline-fitness-tineretului.svg',
+    palette: ['#1d4ed8', '#60a5fa'],
   },
   {
     id: 'loc_river_market',
-    publicId: 'river-market-queens',
-    name: 'River Market Queens',
+    publicId: 'river-market-titan',
+    name: 'River Market Titan',
     description:
-      'Local market with curated produce stalls, bakeries, and artisan food vendors.',
-    addressText: '39-01 Queens Blvd, Queens, NY',
-    lat: 40.744796,
-    lng: -73.922302,
+      'Local market with curated produce stalls, bakeries, and trusted artisan food vendors.',
+    addressText: 'Bd. Nicolae Grigorescu 15, Bucharest',
+    lat: 44.42366,
+    lng: 26.16712,
     category: 'Market',
     tags: ['produce', 'bakery', 'local'],
     ownerUserId: 'usr_owner_2',
+    coverImage: 'seed-cover-river-market-titan.svg',
+    galleryImage: 'seed-gallery-river-market-titan.svg',
+    palette: ['#166534', '#4ade80'],
   },
   {
     id: 'loc_neon_arcade',
-    publicId: 'neon-arcade-soho',
-    name: 'Neon Arcade SoHo',
+    publicId: 'neon-arcade-cotroceni',
+    name: 'Neon Arcade Cotroceni',
     description:
-      'Retro arcade and social lounge with tournaments and verified evening recommendations.',
-    addressText: '131 Greene St, New York, NY',
-    lat: 40.724361,
-    lng: -73.999181,
+      'Retro arcade and social lounge with tournaments, themed nights, and verified recommendations.',
+    addressText: 'Splaiul Independentei 2F, Bucharest',
+    lat: 44.43449,
+    lng: 26.06437,
     category: 'Entertainment',
     tags: ['arcade', 'gaming', 'nightlife'],
     ownerUserId: null,
+    coverImage: 'seed-cover-neon-arcade-cotroceni.svg',
+    galleryImage: 'seed-gallery-neon-arcade-cotroceni.svg',
+    palette: ['#7e22ce', '#e879f9'],
   },
 ];
 
@@ -128,6 +169,71 @@ const reviewTagsByLocation: Record<string, string[]> = {
 
 const buildComment = (locationName: string, index: number): string =>
   `Verified visit ${index + 1} at ${locationName} confirmed excellent service, clear signage, and consistent quality throughout the full customer experience with trustworthy details.`;
+
+const escapeXml = (value: string): string =>
+  value
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;')
+    .replaceAll("'", '&apos;');
+
+const buildSeedSvg = (
+  locationName: string,
+  addressText: string,
+  [fromColor, toColor]: [string, string],
+): string => `<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1000" viewBox="0 0 1600 1000">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="${fromColor}" />
+      <stop offset="100%" stop-color="${toColor}" />
+    </linearGradient>
+  </defs>
+  <rect width="1600" height="1000" fill="url(#bg)" />
+  <rect x="80" y="80" width="1440" height="840" rx="36" fill="rgba(17,24,39,0.20)" />
+  <text x="140" y="270" fill="#ffffff" font-size="84" font-family="Inter, system-ui, sans-serif" font-weight="700">
+    ${escapeXml(locationName)}
+  </text>
+  <text x="140" y="355" fill="#e5e7eb" font-size="44" font-family="Inter, system-ui, sans-serif">
+    ${escapeXml(addressText)}
+  </text>
+  <text x="140" y="870" fill="#f9fafb" font-size="34" font-family="Inter, system-ui, sans-serif">
+    TellTheTruth Seed Image
+  </text>
+</svg>
+`;
+
+const prepareSeedMediaAssets = async (): Promise<void> => {
+  await mkdir(uploadsDir, { recursive: true });
+  const existingEntries = await readdir(uploadsDir, { withFileTypes: true });
+  const filesToDelete = existingEntries
+    .filter(
+      (entry) =>
+        entry.isFile() &&
+        (entry.name.startsWith('seed-') || entry.name.startsWith('demo-cover-')),
+    )
+    .map((entry) => unlink(path.join(uploadsDir, entry.name)));
+  await Promise.all(filesToDelete);
+
+  await Promise.all(
+    LOCATIONS.flatMap((location) => [
+      writeFile(
+        path.join(uploadsDir, location.coverImage),
+        buildSeedSvg(location.name, location.addressText, location.palette),
+        'utf8',
+      ),
+      writeFile(
+        path.join(uploadsDir, location.galleryImage),
+        buildSeedSvg(`${location.name} Gallery`, location.addressText, [
+          location.palette[1],
+          location.palette[0],
+        ]),
+        'utf8',
+      ),
+    ]),
+  );
+};
 
 const resetDatabase = async (): Promise<void> => {
   await prisma.$transaction([
@@ -187,12 +293,20 @@ const seedLocations = async (): Promise<void> => {
   });
 
   await prisma.locationMedia.createMany({
-    data: LOCATIONS.map((location, index) => ({
-      id: `media_cover_${index + 1}`,
-      locationId: location.id,
-      url: `/uploads/demo-cover-${index + 1}.webp`,
-      kind: MediaKind.COVER,
-    })),
+    data: LOCATIONS.flatMap((location, index) => [
+      {
+        id: `media_cover_${index + 1}`,
+        locationId: location.id,
+        url: `/uploads/${location.coverImage}`,
+        kind: MediaKind.COVER,
+      },
+      {
+        id: `media_gallery_${index + 1}`,
+        locationId: location.id,
+        url: `/uploads/${location.galleryImage}`,
+        kind: MediaKind.GALLERY,
+      },
+    ]),
   });
 
   const pinOneHash = await argon2.hash('2468');
@@ -356,6 +470,7 @@ const seedReports = async (): Promise<void> => {
 
 const main = async (): Promise<void> => {
   ensureSchema();
+  await prepareSeedMediaAssets();
   await resetDatabase();
   await seedUsers();
   await seedLocations();
@@ -367,6 +482,7 @@ const main = async (): Promise<void> => {
   console.log(`Database: ${DEFAULT_DATABASE_URL}`);
   console.log(`Users created: ${USERS.length}`);
   console.log(`Locations created: ${LOCATIONS.length}`);
+  console.log(`Seed media generated in: ${uploadsDir}`);
   console.log('Verified reviews created: 10');
   console.log('Base interaction events created: 150');
 };

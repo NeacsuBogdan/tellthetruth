@@ -1,4 +1,4 @@
-import { apiRequest } from './client';
+import { apiRequest, resolveApiAssetUrl } from './client';
 import type {
   CreateLocationInput,
   ListLocationsInput,
@@ -10,6 +10,18 @@ import type {
   RecommendationsResponse,
   UpdateLocationInput,
 } from './contracts';
+
+const normalizeLocationDetails = (item: LocationDetails): LocationDetails => ({
+  ...item,
+  coverUrl: resolveApiAssetUrl(item.coverUrl),
+  galleryUrls: item.galleryUrls
+    .map((url) => resolveApiAssetUrl(url))
+    .filter((url): url is string => Boolean(url)),
+  media: item.media.map((mediaItem) => ({
+    ...mediaItem,
+    url: resolveApiAssetUrl(mediaItem.url) ?? mediaItem.url,
+  })),
+});
 
 const toSummary = (item: LocationDetails): LocationSummary => ({
   id: item.id,
@@ -27,17 +39,20 @@ const toSummary = (item: LocationDetails): LocationSummary => ({
 });
 
 export const listLocations = (input: ListLocationsInput): Promise<PaginatedResponse<LocationSummary>> =>
-  apiRequest<PaginatedResponse<LocationSummary>>('locations', {
+  apiRequest<PaginatedResponse<LocationDetails>>('locations', {
     query: {
       page: input.page,
       pageSize: input.pageSize,
       search: input.search,
       category: input.category,
     },
-  });
+  }).then((response) => ({
+    ...response,
+    items: response.items.map((item) => toSummary(normalizeLocationDetails(item))),
+  }));
 
 export const getLocationDetails = (publicId: string): Promise<LocationDetails> =>
-  apiRequest<LocationDetails>(`locations/${publicId}`);
+  apiRequest<LocationDetails>(`locations/${publicId}`).then(normalizeLocationDetails);
 
 const authHeaders = (accessToken: string) => ({
   Authorization: `Bearer ${accessToken}`,
@@ -57,7 +72,13 @@ export const listRecommendations = (
       category: input.category,
       tags: input.tags,
     }),
-  });
+  }).then((response) => ({
+    ...response,
+    items: response.items.map((item) => ({
+      ...item,
+      coverUrl: resolveApiAssetUrl(item.coverUrl),
+    })),
+  }));
 
 export const listOwnedLocations = (
   accessToken: string,
@@ -71,12 +92,15 @@ export const listOwnedLocations = (
       category: input.category,
     },
     headers: authHeaders(accessToken),
-  });
+  }).then((response) => ({
+    ...response,
+    items: response.items.map(normalizeLocationDetails),
+  }));
 
 export const getOwnedLocation = (accessToken: string, id: string): Promise<LocationDetails> =>
   apiRequest<LocationDetails>(`owner/locations/${id}`, {
     headers: authHeaders(accessToken),
-  });
+  }).then(normalizeLocationDetails);
 
 export const createOwnedLocation = (
   accessToken: string,
@@ -86,7 +110,7 @@ export const createOwnedLocation = (
     method: 'POST',
     headers: authHeaders(accessToken),
     body: JSON.stringify(input),
-  });
+  }).then(normalizeLocationDetails);
 
 export const updateOwnedLocation = (
   accessToken: string,
@@ -97,7 +121,7 @@ export const updateOwnedLocation = (
     method: 'PATCH',
     headers: authHeaders(accessToken),
     body: JSON.stringify(input),
-  });
+  }).then(normalizeLocationDetails);
 
 export const deleteOwnedLocation = (accessToken: string, id: string): Promise<{ success: true }> =>
   apiRequest<{ success: true }>(`owner/locations/${id}`, {
@@ -113,7 +137,7 @@ export const claimLocation = (
     method: 'POST',
     headers: authHeaders(accessToken),
     body: JSON.stringify({ locationPublicId }),
-  });
+  }).then(normalizeLocationDetails);
 
 export const uploadLocationMedia = async (
   accessToken: string,
@@ -129,7 +153,7 @@ export const uploadLocationMedia = async (
     method: 'POST',
     headers: authHeaders(accessToken),
     body: formData,
-  });
+  }).then(normalizeLocationDetails);
 };
 
 export const deleteLocationMedia = (

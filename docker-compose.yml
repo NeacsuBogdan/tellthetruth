@@ -83,7 +83,7 @@ services:
     ports:
       - '${API_PORT:-3000}:3000'
     volumes:
-      - api_uploads:/workspace/apps/api/uploads
+      - ./apps/api/uploads:/workspace/apps/api/uploads
     healthcheck:
       test:
         [
@@ -121,7 +121,6 @@ services:
 
 volumes:
   postgres_data:
-  api_uploads:
   ml_models:
 
 networks:

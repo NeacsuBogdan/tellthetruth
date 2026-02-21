@@ -1,4 +1,5 @@
 const API_BASE_URL = import.meta.env.VITE_API_URL ?? 'http://localhost:3000/api';
+const API_ORIGIN = new URL(API_BASE_URL).origin;
 
 export class ApiError extends Error {
   readonly status: number;
@@ -28,6 +29,22 @@ const createUrl = (path: string, query?: RequestOptions['query']): string => {
   }
 
   return url.toString();
+};
+
+export const resolveApiAssetUrl = (url: string | null | undefined): string | null => {
+  if (!url) {
+    return null;
+  }
+
+  if (/^https?:\/\//i.test(url) || url.startsWith('data:') || url.startsWith('blob:')) {
+    return url;
+  }
+
+  if (url.startsWith('/')) {
+    return `${API_ORIGIN}${url}`;
+  }
+
+  return url;
 };
 
 export async function apiRequest<TResponse>(
