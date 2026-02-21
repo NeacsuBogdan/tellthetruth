@@ -19,6 +19,11 @@ enum LocationStatus {
   HIDDEN
 }
 
+enum MediaKind {
+  COVER
+  GALLERY
+}
+
 model User {
   id            String         @id @default(cuid())
   email         String         @unique
@@ -45,9 +50,22 @@ model Location {
   createdAt   DateTime       @default(now()) @map("created_at")
   ownerUserId String?        @map("owner_user_id")
   owner       User?          @relation(fields: [ownerUserId], references: [id])
+  media       LocationMedia[]
 
   @@index([publicId], map: "locations_public_id_idx")
   @@map("locations")
+}
+
+model LocationMedia {
+  id         String   @id @default(cuid())
+  locationId String   @map("location_id")
+  url        String
+  kind       MediaKind
+  createdAt  DateTime @default(now()) @map("created_at")
+  location   Location @relation(fields: [locationId], references: [id], onDelete: Cascade)
+
+  @@index([locationId], map: "location_media_location_id_idx")
+  @@map("location_media")
 }
 
 model RefreshToken {

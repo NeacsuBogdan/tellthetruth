@@ -1,8 +1,10 @@
 import { ValidationPipe } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
+import express from 'express';
 import { AppModule } from './app.module';
 import { parseEnvironment } from './config/env.schema';
+import { resolveUploadsDirectory } from './storage/uploads-path';
 
 async function bootstrap(): Promise<void> {
   const env = parseEnvironment(process.env);
@@ -21,6 +23,7 @@ async function bootstrap(): Promise<void> {
       forbidNonWhitelisted: true,
     }),
   );
+  app.use('/uploads', express.static(resolveUploadsDirectory()));
 
   const swaggerConfig = new DocumentBuilder()
     .setTitle('TellTheTruth API')
