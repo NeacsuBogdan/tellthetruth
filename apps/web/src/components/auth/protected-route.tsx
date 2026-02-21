@@ -11,6 +11,10 @@ export function ProtectedRoute({ allowedRoles }: ProtectedRouteProps) {
   const location = useLocation();
   const user = useAuthStore((state) => state.user);
   const accessToken = useAuthStore((state) => state.accessToken);
+  const isOwnerAreaRestricted =
+    location.pathname.startsWith('/owner') &&
+    Array.isArray(allowedRoles) &&
+    allowedRoles.includes('OWNER');
 
   if (!accessToken || !user) {
     return <Navigate to="/auth/login" replace state={{ from: location.pathname }} />;
@@ -23,7 +27,9 @@ export function ProtectedRoute({ allowedRoles }: ProtectedRouteProps) {
           <CardHeader>
             <CardTitle>Access restricted</CardTitle>
             <CardDescription>
-              Your account does not have permission for this area.
+              {isOwnerAreaRestricted
+                ? 'Ask an admin to grant your account the OWNER role from Admin > Overview > User role access.'
+                : 'Your account does not have permission for this area.'}
             </CardDescription>
           </CardHeader>
           <CardContent>

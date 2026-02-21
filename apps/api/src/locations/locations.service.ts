@@ -356,17 +356,69 @@ export class LocationsService {
   }
 
   async claimLocation(user: JwtAccessPayload, input: ClaimLocationInput): Promise<LocationView> {
-    const location = await this.prisma.location.findUnique({
+    const identifier = input.locationPublicId.trim();
+
+    let location = await this.prisma.location.findUnique({
       where: {
-        publicId: input.locationPublicId,
+        publicId: identifier,
       },
       include: locationInclude,
     });
 
     if (!location) {
+      const exactNameMatches = await this.prisma.location.findMany({
+        where: {
+          name: {
+            equals: identifier,
+            mode: 'insensitive',
+          },
+        },
+        include: locationInclude,
+        take: 2,
+      });
+
+      if (exactNameMatches.length > 1) {
+        throw new BadRequestException({
+          code: 'LOCATION_NAME_AMBIGUOUS',
+          message: 'Multiple locations share this name. Use the exact public ID instead.',
+        });
+      }
+
+      location = exactNameMatches[0] ?? null;
+    }
+
+    if (!location) {
+      const partialMatches = await this.prisma.location.findMany({
+        where: {
+          name: {
+            contains: identifier,
+            mode: 'insensitive',
+          },
+        },
+        include: locationInclude,
+        take: 6,
+      });
+
+      if (partialMatches.length === 1) {
+        location = partialMatches[0] ?? null;
+      }
+
+      if (partialMatches.length > 1) {
+        throw new BadRequestException({
+          code: 'LOCATION_NAME_AMBIGUOUS',
+          message: 'Multiple locations match this name fragment. Use a full name or public ID.',
+          details: partialMatches.slice(0, 5).map((item) => ({
+            publicId: item.publicId,
+            name: item.name,
+          })),
+        });
+      }
+    }
+
+    if (!location) {
       throw new NotFoundException({
         code: 'LOCATION_NOT_FOUND',
-        message: 'Location not found.',
+        message: 'Location not found by public ID or exact name.',
       });
     }
 

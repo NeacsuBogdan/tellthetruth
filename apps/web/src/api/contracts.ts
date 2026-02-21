@@ -9,6 +9,7 @@ export type EventType =
   | 'FAVORITE_REMOVE'
   | 'REVIEW_SUBMIT'
   | 'VERIFY_SUCCESS';
+export type AppRole = 'USER' | 'OWNER' | 'ADMIN';
 
 export interface LocationMedia {
   id: string;
@@ -172,6 +173,15 @@ export interface OwnerLocationAnalyticsResponse {
     last30Days: OwnerAnalyticsTrendPoint[];
   };
 }
+
+export interface AdminUserListItem {
+  id: string;
+  email: string;
+  role: AppRole;
+  createdAt: string;
+}
+
+export type AdminUsersResponse = PaginatedResponse<AdminUserListItem>;
 
 export interface PaginatedResponse<TItem> {
   items: TItem[];

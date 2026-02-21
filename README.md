@@ -88,7 +88,7 @@ pnpm seed
 
 Seed contents:
 
-- 5 demo locations (realistic NYC coordinates, categories, tags)
+- 5 demo locations (realistic Bucharest coordinates, categories, tags)
 - 2 owners, 1 admin, 10 users
 - verification settings per location (PIN enabled for some locations)
 - 30 interaction events per location (views/clicks/favorites)
@@ -102,6 +102,12 @@ Default seeded login credentials:
 - owner: `owner.one@tellthetruth.demo`
 - owner: `owner.two@tellthetruth.demo`
 - users: `user01@tellthetruth.demo` ... `user10@tellthetruth.demo`
+
+Owner role approval flow:
+
+- new registrations are created with `USER` role
+- only `ADMIN` can grant/revoke `OWNER` role from `/admin` -> "User role access"
+- claiming/managing locations is available only after `OWNER` role is granted
 
 ## E2E Tests (Playwright)
 

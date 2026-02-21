@@ -1,8 +1,10 @@
-﻿import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Flag, ShieldAlert, Trash2 } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
+import { listAdminUsers, updateAdminUserRole } from '@/api/admin-users-service';
 import { ApiError } from '@/api/client';
+import type { AdminUserListItem, AppRole, ModerationQueueItem, ReportTargetType } from '@/api/contracts';
 import {
   deleteModerationReview,
   getAdminOverview,
@@ -12,17 +14,19 @@ import {
   unhideModerationLocation,
   unhideModerationReview,
 } from '@/api/moderation-service';
-import type { ModerationQueueItem, ReportTargetType } from '@/api/contracts';
 import { EmptyState } from '@/components/common/empty-state';
 import { ErrorState } from '@/components/common/error-state';
 import { PaginationControls } from '@/components/common/pagination-controls';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
+import { useDebouncedValue } from '@/hooks/use-debounced-value';
 import { useAuthStore } from '@/store/auth-store';
 
 const MODERATION_PAGE_SIZE = 8;
+const ADMIN_USERS_PAGE_SIZE = 8;
 
 const formatError = (error: unknown, fallback: string): string => {
   if (error instanceof ApiError) {
@@ -36,11 +40,44 @@ const formatError = (error: unknown, fallback: string): string => {
 
 export function AdminOverviewPage() {
   const accessToken = useAuthStore((state) => state.accessToken);
+  const currentUser = useAuthStore((state) => state.user);
+  const queryClient = useQueryClient();
+  const [usersPage, setUsersPage] = useState(1);
+  const [usersSearchInput, setUsersSearchInput] = useState('');
+  const debouncedUsersSearch = useDebouncedValue(usersSearchInput, 300);
+
+  useEffect(() => {
+    setUsersPage(1);
+  }, [debouncedUsersSearch]);
 
   const overviewQuery = useQuery({
     queryKey: ['admin-overview', accessToken],
     enabled: Boolean(accessToken),
     queryFn: () => getAdminOverview(accessToken!),
+  });
+
+  const adminUsersQuery = useQuery({
+    queryKey: ['admin-users', accessToken, usersPage, debouncedUsersSearch],
+    enabled: Boolean(accessToken),
+    placeholderData: keepPreviousData,
+    queryFn: () =>
+      listAdminUsers(accessToken!, {
+        page: usersPage,
+        pageSize: ADMIN_USERS_PAGE_SIZE,
+        search: debouncedUsersSearch,
+      }),
+  });
+
+  const updateUserRoleMutation = useMutation({
+    mutationFn: (input: { userId: string; role: AppRole }) =>
+      updateAdminUserRole(accessToken!, input.userId, input.role),
+    onSuccess: async () => {
+      toast.success('User role updated.');
+      await queryClient.invalidateQueries({ queryKey: ['admin-users'] });
+    },
+    onError: (error) => {
+      toast.error(formatError(error, 'Failed to update user role.'));
+    },
   });
 
   if (!accessToken) {
@@ -56,10 +93,13 @@ export function AdminOverviewPage() {
 
   if (overviewQuery.isLoading) {
     return (
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        {Array.from({ length: 5 }).map((_, index) => (
-          <Skeleton key={index} className="h-28 w-full" />
-        ))}
+      <div className="space-y-4">
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {Array.from({ length: 5 }).map((_, index) => (
+            <Skeleton key={index} className="h-28 w-full" />
+          ))}
+        </div>
+        <Skeleton className="h-72 w-full" />
       </div>
     );
   }
@@ -74,41 +114,98 @@ export function AdminOverviewPage() {
   }
 
   if (!overviewQuery.data) {
-    return (
-      <EmptyState
-        title="No overview data"
-        description="Admin metrics are unavailable right now."
-      />
-    );
+    return <EmptyState title="No overview data" description="Admin metrics are unavailable right now." />;
   }
 
   return (
-    <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-      <MetricCard
-        title="Reports (7 days)"
-        value={overviewQuery.data.totalReportsLast7Days}
-        description="New reports submitted in the last 7 days."
-      />
-      <MetricCard
-        title="Hidden reviews"
-        value={overviewQuery.data.hiddenReviewsCount}
-        description="Reviews currently hidden by auto-hide or admin actions."
-      />
-      <MetricCard
-        title="Hidden locations"
-        value={overviewQuery.data.hiddenLocationsCount}
-        description="Locations currently hidden by moderation."
-      />
-      <MetricCard
-        title="Verify successes"
-        value={overviewQuery.data.verifySuccessCount}
-        description="Successful verification permits issued."
-      />
-      <MetricCard
-        title="Queue targets"
-        value={overviewQuery.data.moderationQueueTargets}
-        description="Distinct reported targets in moderation queue."
-      />
+    <div className="space-y-4">
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <MetricCard
+          title="Reports (7 days)"
+          value={overviewQuery.data.totalReportsLast7Days}
+          description="New reports submitted in the last 7 days."
+        />
+        <MetricCard
+          title="Hidden reviews"
+          value={overviewQuery.data.hiddenReviewsCount}
+          description="Reviews currently hidden by auto-hide or admin actions."
+        />
+        <MetricCard
+          title="Hidden locations"
+          value={overviewQuery.data.hiddenLocationsCount}
+          description="Locations currently hidden by moderation."
+        />
+        <MetricCard
+          title="Verify successes"
+          value={overviewQuery.data.verifySuccessCount}
+          description="Successful verification permits issued."
+        />
+        <MetricCard
+          title="Queue targets"
+          value={overviewQuery.data.moderationQueueTargets}
+          description="Distinct reported targets in moderation queue."
+        />
+      </div>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>User role access</CardTitle>
+          <CardDescription>Grant or revoke `OWNER` role before claim and location management.</CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <Input
+            value={usersSearchInput}
+            onChange={(event) => setUsersSearchInput(event.target.value)}
+            placeholder="Search by email"
+          />
+
+          {adminUsersQuery.isLoading ? (
+            <div className="space-y-2">
+              {Array.from({ length: 4 }).map((_, index) => (
+                <Skeleton key={index} className="h-14 w-full" />
+              ))}
+            </div>
+          ) : null}
+
+          {adminUsersQuery.isError ? (
+            <ErrorState
+              description={formatError(adminUsersQuery.error, 'Unable to load users.')}
+              onRetry={() => void adminUsersQuery.refetch()}
+            />
+          ) : null}
+
+          {!adminUsersQuery.isLoading && !adminUsersQuery.isError && adminUsersQuery.data?.items.length === 0 ? (
+            <EmptyState title="No users found" description="Try a different search term." />
+          ) : null}
+
+          {adminUsersQuery.data?.items.length ? (
+            <>
+              <div className="space-y-2">
+                {adminUsersQuery.data.items.map((item) => (
+                  <AdminUserRoleRow
+                    key={item.id}
+                    item={item}
+                    isCurrentUser={item.id === currentUser?.id}
+                    isPending={updateUserRoleMutation.isPending}
+                    onSetRole={(role) =>
+                      updateUserRoleMutation.mutate({
+                        userId: item.id,
+                        role,
+                      })
+                    }
+                  />
+                ))}
+              </div>
+              <PaginationControls
+                page={adminUsersQuery.data.page}
+                pageSize={adminUsersQuery.data.pageSize}
+                total={adminUsersQuery.data.total}
+                onPageChange={setUsersPage}
+              />
+            </>
+          ) : null}
+        </CardContent>
+      </Card>
     </div>
   );
 }
@@ -269,6 +366,46 @@ function MetricCard({
   );
 }
 
+function AdminUserRoleRow({
+  item,
+  isCurrentUser,
+  isPending,
+  onSetRole,
+}: {
+  item: AdminUserListItem;
+  isCurrentUser: boolean;
+  isPending: boolean;
+  onSetRole: (role: AppRole) => void;
+}) {
+  const canGrantOwner = item.role === 'USER';
+  const canRevokeOwner = item.role === 'OWNER';
+
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-border px-3 py-2">
+      <div>
+        <p className="font-medium">{item.email}</p>
+        <p className="text-xs text-muted-foreground">
+          {new Date(item.createdAt).toLocaleString()}
+          {isCurrentUser ? ' - current session' : ''}
+        </p>
+      </div>
+      <div className="flex items-center gap-2">
+        <Badge variant={item.role === 'ADMIN' ? 'default' : 'outline'}>{item.role}</Badge>
+        {canGrantOwner ? (
+          <Button size="sm" disabled={isPending} onClick={() => onSetRole('OWNER')}>
+            Grant owner
+          </Button>
+        ) : null}
+        {canRevokeOwner ? (
+          <Button size="sm" variant="outline" disabled={isPending} onClick={() => onSetRole('USER')}>
+            Revoke owner
+          </Button>
+        ) : null}
+      </div>
+    </div>
+  );
+}
+
 function ModerationQueueCard({
   item,
   onAction,
@@ -377,4 +514,3 @@ function ModerationQueueCard({
     </article>
   );
 }
-

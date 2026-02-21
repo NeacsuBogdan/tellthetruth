@@ -176,7 +176,7 @@ export function OwnerLocationsPage() {
   const accessToken = useAuthStore((state) => state.accessToken);
   const [searchInput, setSearchInput] = useState('');
   const [page, setPage] = useState(1);
-  const [claimPublicId, setClaimPublicId] = useState('');
+  const [claimIdentifier, setClaimIdentifier] = useState('');
   const debouncedSearch = useDebouncedValue(searchInput, 300);
 
   const form = useForm<LocationFormValues>({
@@ -240,14 +240,14 @@ export function OwnerLocationsPage() {
 
   const claimMutation = useMutation({
     mutationFn: async () => {
-      if (!claimPublicId.trim()) {
-        throw new Error('Enter a public ID to claim.');
+      if (!claimIdentifier.trim()) {
+        throw new Error('Enter a public ID or exact location name.');
       }
-      return claimLocation(accessToken!, claimPublicId.trim());
+      return claimLocation(accessToken!, claimIdentifier.trim());
     },
     onSuccess: (claimed) => {
       toast.success(`Location ${claimed.publicId} claimed`);
-      setClaimPublicId('');
+      setClaimIdentifier('');
       void locationsQuery.refetch();
       navigate(`/owner/locations/${claimed.id}`);
     },
@@ -332,13 +332,13 @@ export function OwnerLocationsPage() {
       <Card>
         <CardHeader>
           <CardTitle>Claim existing location</CardTitle>
-          <CardDescription>Enter the location `publicId` to claim ownership.</CardDescription>
+          <CardDescription>Enter location `publicId` or exact location name to claim ownership.</CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col gap-3 md:flex-row">
           <Input
-            value={claimPublicId}
-            onChange={(event) => setClaimPublicId(event.target.value)}
-            placeholder="e.g. central-brew-3fd2ac"
+            value={claimIdentifier}
+            onChange={(event) => setClaimIdentifier(event.target.value)}
+            placeholder="e.g. tomesti-corner-cafe-buc or Tomesti Corner Cafe"
           />
           <Button onClick={() => claimMutation.mutate()} disabled={claimMutation.isPending}>
             {claimMutation.isPending ? 'Claiming...' : 'Claim location'}
